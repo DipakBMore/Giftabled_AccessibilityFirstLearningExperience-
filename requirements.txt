@@ -1,0 +1,12 @@
+streamlit>=1.40
+gTTS
+faster-whisper
+pypdf
+python-docx
+python-pptx
+openpyxl
+fastapi
+uvicorn
+sqlalchemy
+requests
+psycopg2-binary
