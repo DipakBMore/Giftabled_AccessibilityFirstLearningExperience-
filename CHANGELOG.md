@@ -2,6 +2,9 @@
 
 Each release is a Git tag (for example `v0.1.7`). Add new entries at the top under `## Unreleased` until a tag is made.
 
+## Unreleased
+- My resources list on the Lessons and My Sources pages, with Remove (asks to confirm before deleting).
+
 ## v0.1.8
 - Screen reader settings "Read hovered or focused controls aloud" and "Describe images and icons" are on by default.
 - Hover reading moved to its own page script (`frontend/voice_hover.py`). It speaks menus, buttons, links, fields and headings, and reads the current settings on each hover.

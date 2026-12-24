@@ -1,5 +1,6 @@
 import streamlit as st
 from frontend.api import call
+from frontend.resources import resources_panel
 from frontend.ui import LANGS, show, speak
 from services.extract import extract
 
@@ -33,3 +34,4 @@ def render():
         if st.button("Use as my lesson"):
             call("POST", "/lesson", title=name, text=text)
             st.switch_page(ss.pages["lesson"])
+    resources_panel("sources")

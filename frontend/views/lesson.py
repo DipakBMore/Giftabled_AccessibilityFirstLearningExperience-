@@ -1,5 +1,6 @@
 import streamlit as st
 from frontend.api import call
+from frontend.resources import resources_panel
 from frontend.ui import LANGS, SPEECH_LANG, pref, show, speak, speech_highlight
 
 
@@ -29,3 +30,4 @@ def render():
             show(text)
     if pref("lang") != "English":
         st.caption("Translation is not built yet, so the lesson is shown in its original language.")
+    resources_panel("lesson")

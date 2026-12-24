@@ -45,6 +45,22 @@ def add_lesson(data: NewLesson, user=Depends(current_user), db=Depends(get_db)):
     return data
 
 
+@router.get("/lessons")
+def list_lessons(user=Depends(current_user), db=Depends(get_db)):
+    rows = db.scalars(select(Lesson).where(Lesson.user_id == user.id).order_by(Lesson.id.desc())).all()
+    return [{"id": row.id, "title": row.title} for row in rows]
+
+
+@router.delete("/lessons/{lesson_id}")
+def delete_lesson(lesson_id: int, user=Depends(current_user), db=Depends(get_db)):
+    row = db.scalar(select(Lesson).where(Lesson.id == lesson_id, Lesson.user_id == user.id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="That resource was not found.")
+    db.delete(row)
+    db.commit()
+    return {"deleted": lesson_id}
+
+
 @router.get("/quiz")
 def quiz(user=Depends(current_user)):
     return QUIZ
