@@ -3,10 +3,12 @@
 # (page key used in the frontend, label, words that trigger it)
 COMMANDS = [
     ("home", "Home", ["home"]),
+    ("notebooks", "Notebooks", ["notebook"]),
     ("lesson", "Lessons", ["lesson"]),
+    ("sources", "My Sources", ["source"]),
+    ("activities", "Activities", ["activit"]),
     ("quiz", "Quizzes", ["quiz"]),
     ("braille", "Braille", ["braille"]),
-    ("sources", "My Sources", ["source"]),
     ("settings", "Settings", ["setting"]),
 ]
 

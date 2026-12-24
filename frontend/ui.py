@@ -109,7 +109,7 @@ HELPER_JS = r"""
       var target = e.target;
       timer = setTimeout(function () { handle(target); }, 350);
     }, true);
-    var NAMES = {h: 'Home', l: 'Lessons', q: 'Quizzes', b: 'Braille', s: 'My Sources', t: 'Settings'};
+    var NAMES = {h: 'Home', n: 'Notebooks', l: 'Lessons', q: 'Quizzes', a: 'Activities', b: 'Braille', s: 'My Sources', t: 'Settings'};
     doc.addEventListener('keydown', function (e) {
       if (!P.__lal.shortcuts || !e.altKey) { return; }
       var name = NAMES[(e.key || '').toLowerCase()];

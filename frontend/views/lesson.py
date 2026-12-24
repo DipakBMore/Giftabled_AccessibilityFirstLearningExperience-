@@ -3,29 +3,120 @@ from frontend.api import call
 from frontend.ui import LANGS, SPEECH_LANG, pref, show, speak, speech_highlight
 
 
+def _selected(collection, key, id_key, default=None):
+    ss = st.session_state
+    stored = ss.get(key)
+    ids = [item[id_key] for item in collection]
+    if stored in ids:
+        return stored
+    if default in ids:
+        return default
+    return ids[0] if ids else None
+
+
 def render():
-    data = call("GET", "/lesson")
-    title, text = data["title"], data["text"]
-    st.title(title)
-    if pref("simple"):
-        text = text.replace(". ", ".\n\n")
-    tag = "en-IN" if text.isascii() else SPEECH_LANG[pref("lang")]
-    lang = "en" if text.isascii() else LANGS[pref("lang")]
-    slow = pref("speed") == "Slow"
+    ss = st.session_state
+    notebooks = call("GET", "/api/v1/notebooks")
+    mine = [n for n in notebooks if n["user_id"] == ss.get("user_id")] or notebooks
+    if not mine:
+        st.title("Lessons")
+        st.info("Create a notebook first, then add text, a website link or a document to start learning.")
+        if st.button("Go to notebooks"):
+            st.switch_page(ss.pages["notebooks"])
+        return
 
-    if pref("highlight") or pref("live_transcript"):
-        # Browser voice with word highlighting and/or the live sentence panel
-        speech_highlight(text, tag, 0.8 if slow else 1.0, pref("highlight"), pref("live_transcript"),
-                         pref("auto_read"))
-    else:
-        show(text)
-        if pref("auto_read"):
-            speak(text, lang, slow)
-        if st.button("Read aloud", type="primary"):
-            speak(text, lang, slow)
+    notebook_id = _selected(mine, "selected_notebook", "notebook_id")
+    notebook = next(n for n in mine if n["notebook_id"] == notebook_id)
+    conversations = call("GET", "/api/v1/conversations", params={"notebook_id": notebook_id})
+    if not conversations:
+        created = call("POST", "/api/v1/conversations", notebook_id=notebook_id,
+                       conversation_title=f"Learning: {notebook['notebook_title']}")
+        conversations = [created]
+    conversation_id = _selected(conversations, "selected_conversation", "conversation_id")
+    ss.selected_conversation = conversation_id
+    conversation = next(c for c in conversations if c["conversation_id"] == conversation_id)
 
-    if pref("captions"):
-        with st.expander("Transcript"):
-            show(text)
-    if pref("lang") != "English":
-        st.caption("Translation is not built yet, so the lesson is shown in its original language.")
+    st.title(notebook["notebook_title"])
+    c1, c2 = st.columns([2, 1])
+    with c1:
+        chosen_nb = st.selectbox("Notebook", mine, format_func=lambda n: n["notebook_title"],
+                                 index=[n["notebook_id"] for n in mine].index(notebook_id), key="lesson_nb_select")
+        if chosen_nb["notebook_id"] != notebook_id:
+            ss.selected_notebook = chosen_nb["notebook_id"]
+            ss.pop("selected_conversation", None)
+            st.rerun()
+    with c2:
+        chosen_conv = st.selectbox("Conversation", conversations,
+                                   format_func=lambda c: c["conversation_title"] or "Conversation",
+                                   index=[c["conversation_id"] for c in conversations].index(conversation_id),
+                                   key="lesson_conv_select")
+        if chosen_conv["conversation_id"] != conversation_id:
+            ss.selected_conversation = chosen_conv["conversation_id"]
+            st.rerun()
+
+    if st.button("New conversation"):
+        new = call("POST", "/api/v1/conversations", notebook_id=notebook_id,
+                   conversation_title=f"Conversation {len(conversations) + 1}")
+        ss.selected_conversation = new["conversation_id"]
+        st.rerun()
+
+    st.caption("Add a source first if the AI has nothing to teach yet." if notebook["source_count"] == 0
+               else f"{notebook['source_count']} source(s) ready")
+
+    for msg in conversation["messages"]:
+        if msg["role"] == "user":
+            with st.chat_message("user"):
+                show(msg["message_content"] or "")
+            continue
+        meta = msg.get("message_metadata") or {}
+        chapter = meta.get("chapter_title")
+        with st.chat_message("assistant"):
+            if chapter:
+                st.subheader(chapter)
+            text = msg["message_content"] or ""
+            if pref("simple"):
+                text = text.replace(". ", ".\n\n")
+            tag = "en-IN" if text.isascii() else SPEECH_LANG[pref("lang")]
+            lang = "en" if text.isascii() else LANGS[pref("lang")]
+            slow = pref("speed") == "Slow"
+            if pref("highlight") or pref("live_transcript"):
+                speech_highlight(text, tag, 0.8 if slow else 1.0, pref("highlight"),
+                                 pref("live_transcript"), False)
+            else:
+                show(text)
+                if pref("auto_read"):
+                    speak(text, lang, slow)
+                if st.button("Read aloud", key=f"speak_{msg['message_id']}"):
+                    speak(text, lang, slow)
+            if pref("captions"):
+                with st.expander("Transcript"):
+                    show(text)
+            if msg["sources"]:
+                titles = sorted({s["source_title"] or s["source_id"] for s in msg["sources"]})
+                st.caption("Sources: " + ", ".join(titles))
+            if pref("lang") != "English":
+                st.caption("Translation is not built yet, so the lesson is shown in its original language.")
+
+    c1, c2, c3 = st.columns(3)
+    if c1.button("Teach next chapter", type="primary"):
+        with st.spinner("Preparing the next chapter"):
+            call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                 content="Teach me the next chapter", intent="next")
+        st.rerun()
+    if c2.button("Summarize"):
+        with st.spinner("Writing a summary"):
+            call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                 content="Summarize this notebook", intent="summary")
+        st.rerun()
+    if c3.button("Practice questions"):
+        with st.spinner("Creating practice questions"):
+            call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                 content="Give me practice questions", intent="question")
+        st.rerun()
+
+    question = st.chat_input("Ask about your sources or request a chapter")
+    if question:
+        with st.spinner("Thinking"):
+            call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                 content=question, intent="auto")
+        st.rerun()

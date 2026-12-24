@@ -1,4 +1,4 @@
-from services.braille import braille
+from services.braille import braille, braille_pdf, text_to_braille
 
 
 def test_letters_and_capitals():
@@ -31,3 +31,13 @@ def test_punctuation_signs():
 
 def test_quotes_open_and_close():
     assert braille('"hi"') == "⠦⠓⠊⠴"
+
+
+def test_simple_letter_mapping():
+    assert text_to_braille("Hi, 12!") == "⠓⠊⠂ 12⠖"
+
+
+def test_braille_pdf_generation():
+    data = braille_pdf(braille("Hello students"))
+    assert data.startswith(b"%PDF")
+    assert len(data) > 1000

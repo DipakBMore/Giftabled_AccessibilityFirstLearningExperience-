@@ -1,8 +1,11 @@
-"""English Grade 1 (Unified English Braille) translator.
+"""English Grade 1 (Unified English Braille) translator and PDF exporter.
 
 Letters, digits and the common punctuation marks use the UEB signs. Characters without
 a sign here are passed through unchanged.
 """
+
+from io import BytesIO
+from pathlib import Path
 
 LETTERS = "⠁⠃⠉⠙⠑⠋⠛⠓⠊⠚⠅⠇⠍⠝⠕⠏⠟⠗⠎⠞⠥⠧⠺⠭⠽⠵"  # a to z
 DIGIT_LETTERS = "jabcdefghi"  # digits 0 to 9 use the signs for j, a, b ... i
@@ -52,3 +55,86 @@ def braille(text):
         prev = c
         i += 1
     return "".join(out)
+
+
+SIMPLE_MAP = {
+    "a": "⠁", "b": "⠃", "c": "⠉", "d": "⠙", "e": "⠑", "f": "⠋", "g": "⠛", "h": "⠓",
+    "i": "⠊", "j": "⠚", "k": "⠅", "l": "⠇", "m": "⠍", "n": "⠝", "o": "⠕", "p": "⠏",
+    "q": "⠟", "r": "⠗", "s": "⠎", "t": "⠞", "u": "⠥", "v": "⠧", "w": "⠺", "x": "⠭",
+    "y": "⠽", "z": "⠵",
+    " ": " ", ".": "⠲", ",": "⠂", "?": "⠦", "!": "⠖", ";": "⠆", ":": "⠒", "-": "⠤",
+    "'": "⠄", '"': "⠶", "/": "⠌", "\\": "\\",
+}
+
+
+def text_to_braille(text):
+    """Simple Grade 1 letter/punctuation mapping (plain digits, no UEB number or capital signs)."""
+    return "".join(SIMPLE_MAP.get(ch.lower(), ch) for ch in text)
+
+
+_PDF_FONT_NAME = "LearnAbleBraille"
+_PDF_FONT: str | None = None
+
+
+def _braille_font() -> str:
+    global _PDF_FONT
+    if _PDF_FONT:
+        return _PDF_FONT
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+
+    root = Path(__file__).resolve().parents[1]
+    candidates = [
+        root / "fonts" / "DejaVuSans.ttf",
+        root / "fonts" / "DejaVuSansMono.ttf",
+        Path(r"C:\Windows\Fonts\seguisym.ttf"),
+        Path(r"C:\Windows\Fonts\CascadiaCode.ttf"),
+        Path(r"C:\Windows\Fonts\CascadiaMono.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
+        Path("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"),
+        Path("/Library/Fonts/DejaVuSans.ttf"),
+    ]
+    for path in candidates:
+        if not path.is_file():
+            continue
+        try:
+            font = TTFont(_PDF_FONT_NAME, str(path))
+            if font.face.charToGlyph.get(0x2801, 0) > 0:
+                pdfmetrics.registerFont(font)
+                _PDF_FONT = _PDF_FONT_NAME
+                return _PDF_FONT
+        except Exception:
+            continue
+    _PDF_FONT = "Helvetica"
+    return _PDF_FONT
+
+
+def braille_pdf(text, title="braille") -> bytes:
+    """Render braille text into an A4 PDF with word-wrapped lines and page breaks."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buffer = BytesIO()
+    pdf = canvas.Canvas(buffer, pagesize=A4)
+    _, height = A4
+    font = _braille_font()
+    pdf.setFont(font, 14)
+    x, y = 40, height - 60
+    lines = []
+    line = ""
+    for ch in text:
+        if len(line) >= 90:
+            lines.append(line)
+            line = ""
+        line += ch
+    if line:
+        lines.append(line)
+    for ln in lines:
+        pdf.drawString(x, y, ln)
+        y -= 18
+        if y < 60:
+            pdf.showPage()
+            pdf.setFont(font, 14)
+            y = height - 60
+    pdf.save()
+    return buffer.getvalue()

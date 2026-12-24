@@ -22,6 +22,7 @@ echo Creating the project environment...
 :install
 echo Installing requirements. This can take several minutes...
 %PY% -m pip install -r requirements.txt || goto :fail
+%PY% -m alembic -c backend/alembic.ini upgrade head || goto :fail
 start "LearnAble back end" cmd /k %PY% -m uvicorn backend.main:app
 %PY% -m streamlit run frontend/app.py
 pause

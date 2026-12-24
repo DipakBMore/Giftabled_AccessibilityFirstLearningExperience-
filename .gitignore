@@ -9,6 +9,9 @@ venv/
 
 # Local data and secrets (never commit)
 *.db
+backend/storage/uploads/*
+backend/storage/chroma/*
+storage/
 .env
 .streamlit/secrets.toml
 

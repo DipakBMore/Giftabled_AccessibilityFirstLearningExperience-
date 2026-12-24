@@ -24,6 +24,76 @@ DEFAULTS = {
 
 CHOICES = {"speed": ["Normal", "Slow"], "ui_lang": LANG_CHOICES, "lang": LANG_CHOICES}
 
+CATEGORIES = [
+    "Reading and listening",
+    "Voice",
+    "Screen reader",
+    "Keyboard navigation",
+    "Learning",
+    "Multilingual support",
+    "Visual comfort",
+    "Display",
+]
+
+LABELS = {
+    "auto_read": "Read lessons and questions aloud automatically",
+    "captions": "Show transcripts",
+    "live_transcript": "Show live transcript while speaking",
+    "highlight": "Highlight the text being read aloud",
+    "speed": "Speech speed",
+    "voice": "Voice input (speak instead of typing)",
+    "voice_commands": "Voice commands on or off",
+    "voice_confirm": "Confirm each voice command before it runs",
+    "sr_hover": "Read hovered or focused controls aloud",
+    "sr_describe": "Describe images and icons",
+    "kb_focus": "Stronger focus outline",
+    "kb_skip": "Skip-to-content link",
+    "kb_shortcuts": "Keyboard shortcuts on or off",
+    "simple": "Simplified screens",
+    "ui_lang": "Interface language",
+    "lang": "Content language",
+    "translate": "Lesson translation beside the original",
+    "script_font": "Font for Devanagari and Kannada",
+    "dys_font": "Dyslexia-friendly font",
+    "spacing": "Extra line and letter spacing",
+    "motion": "Reduce motion",
+    "colourblind": "Colour-blind-friendly colours",
+    "contrast": "High contrast colours",
+    "large": "Large text",
+    "extra_time": "No time limit on quizzes",
+}
+
+FEATURE_CATEGORIES = {
+    "auto_read": "Reading and listening", "captions": "Reading and listening",
+    "live_transcript": "Reading and listening", "highlight": "Reading and listening",
+    "speed": "Reading and listening",
+    "voice": "Voice", "voice_commands": "Voice", "voice_confirm": "Voice",
+    "sr_hover": "Screen reader", "sr_describe": "Screen reader",
+    "kb_focus": "Keyboard navigation", "kb_skip": "Keyboard navigation",
+    "kb_shortcuts": "Keyboard navigation",
+    "simple": "Learning", "extra_time": "Learning",
+    "ui_lang": "Multilingual support", "lang": "Multilingual support",
+    "translate": "Multilingual support", "script_font": "Multilingual support",
+    "dys_font": "Visual comfort", "spacing": "Visual comfort",
+    "motion": "Visual comfort", "colourblind": "Visual comfort",
+    "contrast": "Display", "large": "Display",
+}
+
+
+def feature_catalog():
+    """All accessibility options defined by this frontend, in display order."""
+    items = []
+    for name, default in DEFAULTS.items():
+        items.append({
+            "feature_name": name,
+            "category": FEATURE_CATEGORIES[name],
+            "description": LABELS[name],
+            "type": "choice" if name in CHOICES else "boolean",
+            "default": default,
+            "choices": CHOICES.get(name),
+        })
+    return items
+
 
 def validate(data):
     """Return a complete, checked preferences dict. Missing keys take their defaults."""
