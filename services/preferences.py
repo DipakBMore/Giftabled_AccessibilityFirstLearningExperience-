@@ -9,9 +9,9 @@ DEFAULTS = {
     # Reading and listening
     "auto_read": False, "captions": True, "live_transcript": False, "highlight": False, "speed": "Normal",
     # Voice
-    "voice": True, "voice_commands": False, "voice_confirm": True,
+    "voice": True, "voice_commands": False, "voice_confirm": True, "hands_free": False,
     # Screen reader
-    "sr_hover": False, "sr_describe": False,
+    "sr_hover": True, "sr_describe": True,
     # Keyboard navigation
     "kb_focus": True, "kb_skip": True, "kb_shortcuts": False,
     # Multilingual support

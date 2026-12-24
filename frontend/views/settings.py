@@ -23,6 +23,7 @@ def render():
                 voice = st.checkbox("Voice input (speak instead of typing)", value=P["voice"])
                 voice_cmd = st.checkbox("Voice commands on or off", value=P["voice_commands"])
                 confirm = st.checkbox("Confirm each voice command before it runs", value=P["voice_confirm"])
+                hands = st.checkbox("Hands-free listening (no recording; Chrome or Edge)", value=P["hands_free"])
 
         with c2:
             with st.container(border=True):
@@ -64,7 +65,7 @@ def render():
             new = {
                 "auto_read": auto_read, "captions": captions, "live_transcript": live,
                 "highlight": highlight, "speed": speed,
-                "voice": voice, "voice_commands": voice_cmd, "voice_confirm": confirm,
+                "voice": voice, "voice_commands": voice_cmd, "voice_confirm": confirm, "hands_free": hands,
                 "sr_hover": hover, "sr_describe": describe,
                 "kb_focus": focus, "kb_skip": skip, "kb_shortcuts": shortcuts,
                 "ui_lang": ui_lang, "lang": lang, "translate": translate, "script_font": script_font,
