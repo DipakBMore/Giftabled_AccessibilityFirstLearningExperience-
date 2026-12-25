@@ -5,6 +5,7 @@ import uuid
 
 import streamlit as st
 import streamlit.components.v1 as components
+from frontend.keyboard_nav import KEYBOARD_NAV_JS
 from frontend.voice_hover import VOICE_HOVER_JS
 from services.preferences import DEFAULTS
 from services.speech import text_to_audio
@@ -141,21 +142,37 @@ VOICE_LOADER = r"""
 """
 
 
+VOICE_KEYS_LOADER = r"""
+<script>
+(function () {
+  var doc = window.parent.document;
+  if (doc.getElementById('lal-keynav-script')) { return; }
+  var s = doc.createElement('script');
+  s.id = 'lal-keynav-script';
+  s.textContent = __CODE__;
+  doc.head.appendChild(s);
+})();
+</script>
+"""
+
+
 def page_helpers(logged_in):
-    """Browser helpers: skip link, Alt shortcuts, and the hover reading and image descriptions."""
+    """Browser helpers: skip link, Alt shortcuts, keyboard navigation, and hover reading."""
     settings = {
         "skip": logged_in and pref("kb_skip"),
         "shortcuts": logged_in and pref("kb_shortcuts"),
         "hover": logged_in and pref("sr_hover"),
         "describe": logged_in and pref("sr_describe"),
+        "kb_nav": logged_in and pref("kb_nav"),
     }
-    # The page keeps the current settings in a hidden element, which the hover script reads on each hover.
+    # The page keeps the current settings in a hidden element, which the hover/keyboard scripts read on each action.
     st.markdown('<div id="lal-flags" data-flags="' + html.escape(json.dumps(settings)) + '" style="display:none"></div>',
                 unsafe_allow_html=True)
-    # Hover reading is done by the page script, so the helper frame only handles skip link and shortcuts.
+    # Hover reading and key-nav run as page scripts; the helper frame only handles skip link and shortcuts.
     helper_flags = {**settings, "hover": False, "describe": False}
     # The unique comment makes the markup differ on every run, so the browser runs the script again.
     markup = (VOICE_LOADER.replace("__CODE__", json.dumps(VOICE_HOVER_JS))
+              + VOICE_KEYS_LOADER.replace("__CODE__", json.dumps(KEYBOARD_NAV_JS))
               + HELPER_JS.replace("__FLAGS__", json.dumps(helper_flags))
               + f"<!-- {uuid.uuid4()} -->")
     _iframe(markup, height=1)

@@ -35,6 +35,23 @@ class Settings(BaseSettings):
     chunk_overlap: int = 150
     cors_origins: str = "http://localhost:8501,http://127.0.0.1:8501"
 
+    # Global voice assistant (placeholders; set real values in .env)
+    voice_enabled: bool = False
+    voice_stt_provider: str = "deepgram"
+    deepgram_api_key: str = ""
+    deepgram_model: str = "nova-2"
+    deepgram_language: str = "en-US"
+    voice_tts_provider: str = "edge_tts"
+    voice_tts_voice: str = "en-US-AriaNeural"
+    voice_tts_rate: str = "+0%"
+    voice_tts_volume: str = "+0%"
+    voice_agent_provider: str = "huggingface"
+    hf_api_token: str = ""
+    hf_model_id: str = "Qwen/Qwen2.5-20B-Instruct"
+    hf_inference_base_url: str = "https://api-inference.huggingface.co/models"
+    voice_agent_max_tokens: int = 512
+    voice_agent_temperature: float = 0.2
+
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         if not self.jwt_secret:

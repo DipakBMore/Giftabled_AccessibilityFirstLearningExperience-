@@ -13,7 +13,7 @@ DEFAULTS = {
     # Screen reader
     "sr_hover": True, "sr_describe": True,
     # Keyboard navigation
-    "kb_focus": True, "kb_skip": True, "kb_shortcuts": False,
+    "kb_focus": True, "kb_skip": True, "kb_shortcuts": False, "kb_nav": True,
     # Multilingual support
     "ui_lang": "English", "lang": "English", "translate": False, "script_font": True,
     # Visual comfort
@@ -50,6 +50,7 @@ LABELS = {
     "kb_focus": "Stronger focus outline",
     "kb_skip": "Skip-to-content link",
     "kb_shortcuts": "Keyboard shortcuts on or off",
+    "kb_nav": "Keyboard arrow and Space navigation",
     "simple": "Simplified screens",
     "ui_lang": "Interface language",
     "lang": "Content language",
@@ -71,7 +72,7 @@ FEATURE_CATEGORIES = {
     "voice": "Voice", "voice_commands": "Voice", "voice_confirm": "Voice", "hands_free": "Voice",
     "sr_hover": "Screen reader", "sr_describe": "Screen reader",
     "kb_focus": "Keyboard navigation", "kb_skip": "Keyboard navigation",
-    "kb_shortcuts": "Keyboard navigation",
+    "kb_shortcuts": "Keyboard navigation", "kb_nav": "Keyboard navigation",
     "simple": "Learning", "extra_time": "Learning",
     "ui_lang": "Multilingual support", "lang": "Multilingual support",
     "translate": "Multilingual support", "script_font": "Multilingual support",
