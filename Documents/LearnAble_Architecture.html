@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnAble Architecture</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --yellow:#FFD400; --black:#000; --white:#fff; --grey:#1c1c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Georgia,Cambria,"Times New Roman",serif; background:var(--black); color:var(--white); line-height:1.7; }
+  header { border-bottom:4px solid var(--yellow); padding:28px 40px; }
+  header h1 { margin:0; font-size:2.2rem; color:var(--yellow); }
+  header p { margin:6px 0 0; }
+  nav.toc { padding:18px 40px; border-bottom:2px solid var(--yellow); background:var(--grey); }
+  nav.toc a { color:var(--yellow); margin-right:18px; text-decoration:none; font-family:sans-serif; font-size:.95rem; }
+  main { padding:24px 40px 80px; max-width:1100px; }
+  h2 { color:var(--yellow); border-bottom:2px solid var(--yellow); padding-bottom:6px; margin-top:56px; font-size:1.7rem; }
+  h3 { color:var(--yellow); margin-top:32px; font-size:1.3rem; }
+  h4 { color:var(--white); margin:20px 0 6px; font-size:1.05rem; text-decoration:underline; }
+  p, li { font-size:1.05rem; }
+  code, pre { font-family:Consolas,"Courier New",monospace; }
+  pre.layout { background:#000; color:var(--white); border:3px solid var(--yellow); border-radius:8px; padding:14px 18px; font-size:.82rem; line-height:1.35; overflow-x:auto; }
+  .note { border-left:6px solid var(--yellow); background:var(--grey); padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 20px; font-size:.98rem; }
+  th, td { border:2px solid var(--yellow); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--grey); color:var(--yellow); }
+  .diagram { background:#fff; color:#000; border:3px solid var(--yellow); border-radius:8px; padding:16px; margin:16px 0 24px; overflow:auto; max-height:none; }
+  .diagram .mermaid { display:block; text-align:left; }
+  .diagram svg { max-width:none !important; height:auto; font-size:20px; }
+  .diagram .mermaid svg text, .diagram .mermaid svg span { font-size:20px; }
+  .toc-note { font-family:sans-serif; font-size:.9rem; }
+  .file-tree { background:#000; color:var(--white); border:3px solid var(--yellow); border-radius:8px; padding:14px 18px; font-family:Consolas,monospace; font-size:.9rem; white-space:pre; overflow-x:auto; }
+
+  .zoom-bar { display:flex; align-items:center; gap:10px; margin:0 0 10px; font-family:sans-serif; color:#000; }
+  .zoom-bar button { background:#000; color:#fff; border:3px solid #FFD400; border-radius:8px; font-size:18px; font-weight:700; padding:6px 14px; min-height:44px; min-width:44px; cursor:pointer; }
+  .zoom-bar button:focus { outline:4px solid #0055ff; outline-offset:2px; }
+  .zoom-bar button:disabled { opacity:.45; cursor:not-allowed; }
+  .zoom-bar span { font-size:18px; font-weight:700; min-width:64px; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LearnAble Architecture</h1>
+  <p>How the LearnAble application is built: system layers, folder structure, components, data model and key flows.</p>
+</header>
+<nav class="toc">
+  <a href="#s5">5. Architecture</a>
+  <a href="#s6">6. Data model</a>
+  <a href="#s7">7. Flows</a>
+</nav>
+<main>
+<h2 id="s5">5. Architecture</h2>
+
+<h3>5.1 System overview</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  subgraph CLIENT["User's browser (Edge or Chrome)"]
+    UI["Streamlit pages"]
+    JS["Browser scripts: voice, hover reading, keyboard navigation"]
+    WS["Web Speech API (speak and listen)"]
+  end
+
+  subgraph FRONT["Front end (frontend/)"]
+    APP["app.py: navigation and sidebar"]
+    VIEWS["views/: login, home, notebooks, sources, lesson, activities, quiz, braille, settings"]
+    API["api.py: HTTP client with login token"]
+    SVC_F["services/: speech, braille, text format, preferences, voice commands"]
+  end
+
+  subgraph BACK["Back end (backend/app/)"]
+    ROUTES["api/v1: REST routes"]
+    LOGIC["services/: auth, notebooks, sources, RAG, evaluation, accessibility"]
+    AI["LLM service (external or local teaching)"]
+    VEC["Chroma vector store and embeddings"]
+    DOC["Document processing: PDF, DOCX, PPTX, XLSX, text, URL"]
+  end
+
+  subgraph DATA["Storage"]
+    DB[("SQL database: SQLite by default, PostgreSQL optional")]
+    FILES[("Uploaded files folder")]
+    CHROMA[("Chroma folder")]
+  end
+
+  EXT[("External LLM API (optional)")]
+
+  UI --> APP --> VIEWS
+  VIEWS --> API
+  VIEWS --> SVC_F
+  JS --> UI
+  UI --> WS
+  API -- "HTTP JSON, Bearer token" --> ROUTES
+  ROUTES --> LOGIC
+  LOGIC --> DB
+  LOGIC --> DOC
+  DOC --> FILES
+  LOGIC --> VEC --> CHROMA
+  LOGIC --> AI
+  AI -. "only if a key is set" .-> EXT
+</pre></div>
+
+<h3>5.2 Layers</h3>
+<table>
+  <tr><th>Layer</th><th>Folder</th><th>Responsibility</th></tr>
+  <tr><td>Front end</td><td><code>frontend/</code></td><td>Streamlit pages, sidebar, page helpers (speech, hover reading, keyboard), login token kept in the browser session.</td></tr>
+  <tr><td>Shared helpers</td><td><code>services/</code></td><td>Speech (text to voice, voice to text), Braille translation, document text cleaning, preference catalogue, voice command matching.</td></tr>
+  <tr><td>API</td><td><code>backend/app/api/v1/</code></td><td>REST routes grouped by area: auth, users, accessibility, notebooks, sources, conversations, activities, submissions.</td></tr>
+  <tr><td>Business logic</td><td><code>backend/app/services/</code></td><td>Auth, notebooks, sources, RAG teaching, evaluation, accessibility preferences, document processing, vector store, LLM.</td></tr>
+  <tr><td>Schemas</td><td><code>backend/app/schemas/</code></td><td>Request and response shapes checked by Pydantic.</td></tr>
+  <tr><td>Models and database</td><td><code>backend/app/models/</code>, <code>database/</code></td><td>SQLAlchemy tables and the connection. Migrations in <code>backend/migrations/</code> (Alembic).</td></tr>
+  <tr><td>Security</td><td><code>backend/app/core/</code></td><td>Password hashing (bcrypt), signed login tokens (JWT), current-user check.</td></tr>
+  <tr><td>Tests</td><td><code>tests/</code>, <code>backend/tests/</code></td><td>Automated checks of the back end and helpers, run with <code>pytest</code>.</td></tr>
+</table>
+
+<h3>5.3 Folder structure</h3>
+<div class="file-tree">
+Giftabled_AccessibilityFirstLearningExperience/
+├── run.bat / run.sh            start back end and front end
+├── requirements.txt            runtime packages
+├── requirements-dev.txt        test packages
+├── .env.example                settings template (copy to .env)
+├── backend/
+│   ├── main.py                 starts the API
+│   ├── alembic.ini, migrations/  database migrations
+│   ├── tests/                  back-end tests
+│   └── app/
+│       ├── main.py             creates the FastAPI app, seeds accessibility features
+│       ├── api/v1/             REST routes (auth, users, accessibility, notebooks,
+│       │                       sources, conversations, activities, submissions)
+│       ├── core/               config, security, current-user dependency
+│       ├── database/           engine, session, base class
+│       ├── models/             16 database tables
+│       ├── schemas/            request and response shapes
+│       ├── services/           business logic (RAG, LLM, Chroma, documents, evaluation)
+│       └── utils/              file upload and validation
+├── frontend/
+│   ├── app.py                  navigation, sidebar, page order
+│   ├── api.py                  calls the back end
+│   ├── ui.py                   shared look, page box, speech widgets, page helpers
+│   ├── voice_hover.py          hover and focus reading script
+│   ├── keyboard_nav.py         arrow keys and Space navigation script
+│   ├── handsfree.py            hands-free listening
+│   ├── commands.py             voice and typed commands
+│   └── views/                  one file per page
+├── services/                   shared helpers: speech, braille, text format, preferences
+└── tests/                      tests for helpers and speech
+</div>
+
+<h3>5.4 Components and what they depend on</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart TD
+  subgraph V["Views"]
+    LOGIN_V[login] --- HOME_V[dashboard]
+    NB_V[notebooks] --- SRC_V[sources]
+    LES_V[lesson] --- ACT_V[activities]
+    QZ_V[quiz] --- BR_V[braille] --- SET_V[settings]
+  end
+  subgraph R["Back-end services"]
+    AUTH_S[auth_service]
+    NB_S[notebook_service]
+    SRC_S[source_service]
+    RAG_S[rag_service]
+    LLM_S[llm_service]
+    EMB_S[embedding_service]
+    CHR_S[chroma_store]
+    DOC_S[document_processor]
+    EVAL_S[evaluation_service]
+    ACC_S[accessibility_service]
+  end
+  LOGIN_V --> AUTH_S
+  NB_V --> NB_S
+  SRC_V --> SRC_S
+  LES_V --> RAG_S
+  ACT_V --> EVAL_S
+  QZ_V --> EVAL_S
+  SET_V --> ACC_S
+  SRC_S --> DOC_S
+  SRC_S --> RAG_S
+  RAG_S --> CHR_S --> EMB_S
+  RAG_S --> LLM_S
+  EVAL_S --> LLM_S
+  NB_S --> RAG_S
+</pre></div>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. Data model</h2>
+<p>The database has 16 tables. The diagram shows the main relationships and leaves out some columns.</p>
+<div class="diagram"><pre class="mermaid">
+erDiagram
+  users ||--o| user_profiles : has
+  users ||--o{ user_feature_preferences : sets
+  accessibility_features ||--o{ user_feature_preferences : "is set in"
+  users ||--o{ notebooks : owns
+  notebooks ||--o{ notebook_sources : contains
+  notebook_sources ||--o{ source_processing_jobs : "processed by"
+  notebooks ||--o{ ai_conversations : has
+  ai_conversations ||--o{ ai_messages : contains
+  ai_messages ||--o{ ai_message_sources : cites
+  users ||--o{ activities : creates
+  notebooks o|--o{ activities : "linked to"
+  activities ||--o{ activity_questions : has
+  activity_questions ||--o{ question_options : offers
+  activities ||--o{ activity_attempts : "taken as"
+  activity_attempts ||--o{ question_responses : records
+  question_responses ||--o{ response_selected_options : picks
+  question_options ||--o{ response_selected_options : "picked in"
+</pre></div>
+
+<h3>Table list</h3>
+<table>
+  <tr><th>Group</th><th>Tables</th></tr>
+  <tr><td>Users</td><td>users, user_profiles</td></tr>
+  <tr><td>Accessibility</td><td>accessibility_features, user_feature_preferences</td></tr>
+  <tr><td>Notebooks and sources</td><td>notebooks, notebook_sources, source_processing_jobs</td></tr>
+  <tr><td>Teaching</td><td>ai_conversations, ai_messages, ai_message_sources</td></tr>
+  <tr><td>Activities</td><td>activities, activity_questions, question_options</td></tr>
+  <tr><td>Results</td><td>activity_attempts, question_responses, response_selected_options</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. Flows</h2>
+
+<h3>7.1 Log in and create account</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Front end (login page)
+  participant API as Back end (auth)
+  participant DB as Database
+  U->>FE: Enter email and password, press Log in or Create account
+  FE->>API: POST /api/v1/auth/login (or /register)
+  API->>DB: Find user, check bcrypt password hash
+  DB-->>API: User row
+  API-->>FE: Signed login token (JWT, 7 days by default)
+  FE->>API: GET /accessibility/preferences
+  API-->>FE: The user's saved settings
+  FE->>API: GET /auth/me
+  API-->>FE: User id
+  FE-->>U: Home page, with settings applied
+</pre></div>
+
+<h3>7.2 Adding a learning source and processing it</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as My Sources page
+  participant API as Sources API
+  participant SS as source_service
+  participant DP as document_processor
+  participant RAG as rag_service
+  participant EMB as Embeddings
+  participant CH as Chroma store
+  participant DB as Database
+  U->>FE: Paste text, give a link, or upload a file
+  FE->>API: POST /sources/text, /sources/url or /sources/upload
+  API->>SS: Save the source for the notebook
+  SS->>DB: Create notebook_sources row (status: pending)
+  alt file or link
+    SS->>DP: Extract text (PDF pages, DOCX, PPTX, XLSX, audio, web page)
+    DP-->>SS: Text, one entry per page where known
+  end
+  SS->>RAG: process_source
+  RAG->>RAG: Clean text and split into chunks
+  RAG->>EMB: Make an embedding for each chunk
+  RAG->>CH: Store chunks in the notebook's collection
+  RAG->>DB: Job row with chunk count, status completed
+  API-->>FE: Source with status
+  FE-->>U: Source listed with its status and chunk count
+</pre></div>
+
+<h3>7.3 Lesson teaching (AI conversation)</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Lessons page
+  participant API as Conversations API
+  participant RAG as rag_service
+  participant CH as Chroma store
+  participant LLM as llm_service
+  participant EXT as External AI (optional)
+  participant DB as Database
+  U->>FE: Press Teach next chapter, Summarize, Practice questions, or type a question
+  FE->>API: POST /conversations/{id}/messages (content, intent)
+  API->>RAG: teach(...)
+  RAG->>DB: Save the student's message
+  RAG->>CH: Search the notebook's chunks (or read all chunks for chapters)
+  RAG->>LLM: teach(chunks, question, intent, history)
+  alt external AI key is set
+    LLM->>EXT: Send the question with source excerpts only
+    EXT-->>LLM: Answer
+  else no key
+    LLM->>LLM: Build chapters and answer locally from the excerpts
+  end
+  LLM-->>RAG: Answer, message type, source references
+  RAG->>DB: Save assistant message and its sources
+  API-->>FE: Updated conversation
+  FE-->>U: Answer shown in pages, with Read aloud and Sources
+</pre></div>
+
+<h3>7.4 Activity authoring and publishing</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart TD
+  A[Create activity: title, type, visibility, optional notebook] --> B[Add a question]
+  B --> C{Question type}
+  C -- mcq --> D[Add up to 5 option boxes]
+  D --> E[Tick correct answer on each option]
+  E --> F[Press Push options: at least 2 options, at least 1 correct]
+  F --> G[Options saved to the question]
+  C -- descriptive --> H[Optional expected answer and explanation]
+  G --> I{More questions?}
+  H --> I
+  I -- yes --> B
+  I -- no --> J[Press Publish]
+  J --> K[Activity appears under Quizzes]
+  K --> L[Press Archive to take it off]
+</pre></div>
+
+<h3>7.5 Taking a quiz and marking it</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Quizzes page
+  participant API as Submissions API
+  participant EV as evaluation_service
+  participant LLM as llm_service
+  participant DB as Database
+  U->>FE: Choose activity
+  FE->>API: POST /activities/{id}/attempts
+  API->>DB: Create attempt
+  U->>FE: Answer questions, press Submit answers
+  FE->>API: POST /attempts/{id}/responses (one per question)
+  API->>DB: Save response and selected options
+  FE->>API: POST /attempts/{id}/submit
+  loop each response
+    alt multiple choice
+      EV->>DB: Compare selected options with correct ones
+      EV-->>DB: Marks: full or zero, with feedback
+    else written answer, AI marking on
+      EV->>LLM: evaluate_descriptive(question, expected answer, answer)
+      LLM-->>EV: Marks and feedback
+    else written answer, AI marking off
+      EV-->>DB: Saved for manual review, or answer recorded
+    end
+  end
+  API-->>FE: Attempt result with marks and feedback
+  FE-->>U: Marks obtained, feedback, Try again
+</pre></div>
+
+<h3>7.6 Saving accessibility settings</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Settings page
+  participant API as Accessibility API
+  participant DB as Database
+  U->>FE: Change settings, press Save settings
+  FE->>API: PUT /accessibility/preferences (all values)
+  API->>API: Check each value's type and choice
+  alt value not allowed
+    API-->>FE: 422 error, nothing saved
+  else all values valid
+    API->>DB: Update the user's preference rows
+    API-->>FE: Saved values
+    FE-->>U: Settings apply on the next page run
+  end
+</pre></div>
+
+<h3>7.7 Voice commands and hands-free listening</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  MIC[Microphone] --> HF{Hands-free listening on?}
+  HF -- yes --> REC[Browser speech recognition, continuous]
+  HF -- no --> BTN[Say a command: record once]
+  REC --> MATCH[Match words to a page name]
+  BTN --> STT[Convert recording to text on server]
+  STT --> MATCH
+  TYPED[Or type a command] --> MATCH
+  MATCH --> CONF{Confirmation on?}
+  CONF -- yes --> ASK[Ask Yes or No]
+  CONF -- no --> GO[Open the page]
+  ASK -- Yes --> GO
+</pre></div>
+
+<!-- ============================================================ -->
+</main>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose", themeVariables: { fontSize: "20px", fontFamily: "Arial, sans-serif" }, flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 60, rankSpacing: 80, padding: 20 }, sequence: { useMaxWidth: false, actorMargin: 70, messageMargin: 45, boxMargin: 12, actorFontSize: 20, messageFontSize: 19, noteFontSize: 18 }, er: { useMaxWidth: false, fontSize: 18 } });
+</script>
+<script>
+  (function () {
+    var STEP = 0.25, MIN = 0.5, MAX = 2.5;
+    function setup() {
+      document.querySelectorAll('.diagram').forEach(function (box) {
+        var target = box.querySelector('.mermaid');
+        if (!target || box.querySelector('.zoom-bar')) { return; }
+        var level = 1;
+        var bar = document.createElement('div');
+        bar.className = 'zoom-bar';
+        bar.innerHTML = '<button type="button" data-act="out" aria-label="Zoom out">&minus; Zoom out</button>'
+          + '<span aria-live="polite">100%</span>'
+          + '<button type="button" data-act="in" aria-label="Zoom in">+ Zoom in</button>'
+          + '<button type="button" data-act="reset" aria-label="Reset zoom">Reset</button>';
+        box.insertBefore(bar, target);
+        var label = bar.querySelector('span'), out = bar.querySelector('[data-act=out]'), inn = bar.querySelector('[data-act=in]');
+        function apply() {
+          target.style.zoom = String(level);
+          label.textContent = Math.round(level * 100) + '%';
+          out.disabled = level <= MIN + 1e-6;
+          inn.disabled = level >= MAX - 1e-6;
+        }
+        bar.addEventListener('click', function (e) {
+          var act = e.target.getAttribute && e.target.getAttribute('data-act');
+          if (!act) { return; }
+          if (act === 'in') { level = Math.min(MAX, +(level + STEP).toFixed(2)); }
+          if (act === 'out') { level = Math.max(MIN, +(level - STEP).toFixed(2)); }
+          if (act === 'reset') { level = 1; }
+          apply();
+        });
+        apply();
+      });
+    }
+    // Wait until Mermaid has drawn the diagrams, then add the zoom bars.
+    window.addEventListener('load', function () { setTimeout(setup, 300); });
+  })();
+</script>
+</body>
+</html>

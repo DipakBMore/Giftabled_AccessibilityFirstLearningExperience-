@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LearnAble Application Manual</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<style>
+  :root { --yellow:#FFD400; --black:#000; --white:#fff; --grey:#1c1c1c; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Georgia,Cambria,"Times New Roman",serif; background:var(--black); color:var(--white); line-height:1.7; }
+  header { border-bottom:4px solid var(--yellow); padding:28px 40px; }
+  header h1 { margin:0; font-size:2.2rem; color:var(--yellow); }
+  header p { margin:6px 0 0; }
+  nav.toc { padding:18px 40px; border-bottom:2px solid var(--yellow); background:var(--grey); }
+  nav.toc a { color:var(--yellow); margin-right:18px; text-decoration:none; font-family:sans-serif; font-size:.95rem; }
+  main { padding:24px 40px 80px; max-width:1100px; }
+  h2 { color:var(--yellow); border-bottom:2px solid var(--yellow); padding-bottom:6px; margin-top:56px; font-size:1.7rem; }
+  h3 { color:var(--yellow); margin-top:32px; font-size:1.3rem; }
+  h4 { color:var(--white); margin:20px 0 6px; font-size:1.05rem; text-decoration:underline; }
+  p, li { font-size:1.05rem; }
+  code, pre { font-family:Consolas,"Courier New",monospace; }
+  pre.layout { background:#000; color:var(--white); border:3px solid var(--yellow); border-radius:8px; padding:14px 18px; font-size:.82rem; line-height:1.35; overflow-x:auto; }
+  .note { border-left:6px solid var(--yellow); background:var(--grey); padding:12px 16px; margin:18px 0; }
+  table { border-collapse:collapse; width:100%; margin:12px 0 20px; font-size:.98rem; }
+  th, td { border:2px solid var(--yellow); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:var(--grey); color:var(--yellow); }
+  .diagram { background:#fff; color:#000; border:3px solid var(--yellow); border-radius:8px; padding:16px; margin:16px 0 24px; overflow:auto; max-height:none; }
+  .diagram .mermaid { display:block; text-align:left; }
+  .diagram svg { max-width:none !important; height:auto; font-size:20px; }
+  .diagram .mermaid svg text, .diagram .mermaid svg span { font-size:20px; }
+  .toc-note { font-family:sans-serif; font-size:.9rem; }
+  .file-tree { background:#000; color:var(--white); border:3px solid var(--yellow); border-radius:8px; padding:14px 18px; font-family:Consolas,monospace; font-size:.9rem; white-space:pre; overflow-x:auto; }
+
+  .zoom-bar { display:flex; align-items:center; gap:10px; margin:0 0 10px; font-family:sans-serif; color:#000; }
+  .zoom-bar button { background:#000; color:#fff; border:3px solid #FFD400; border-radius:8px; font-size:18px; font-weight:700; padding:6px 14px; min-height:44px; min-width:44px; cursor:pointer; }
+  .zoom-bar button:focus { outline:4px solid #0055ff; outline-offset:2px; }
+  .zoom-bar button:disabled { opacity:.45; cursor:not-allowed; }
+  .zoom-bar span { font-size:18px; font-weight:700; min-width:64px; text-align:center; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>LearnAble Application Manual</h1>
+  <p>Accessibility-first learning platform. Covers how to use the app, every screen, and how the system is built.</p>
+</header>
+
+<nav class="toc">
+  <a href="#s1">1. Page navigation</a>
+  <a href="#s2">2. Getting started</a>
+  <a href="#s3">3. Screens and layouts</a>
+  <a href="#s4">4. Keyboard and screen reader</a>
+  <a href="#s5">5. Architecture</a>
+  <a href="#s6">6. Data model</a>
+  <a href="#s7">7. Flows</a>
+  <a href="#s8">8. Configuration</a>
+  <a href="#s9">9. API reference</a>
+  <a href="#s10">10. Troubleshooting</a>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<h2 id="s1">1. Page navigation flow</h2>
+<p>The diagram shows every page and the buttons or menu items that move between them. Pages are reached from the sidebar menu after logging in. Where a button jumps to another page, the arrow is labelled with the button's text.</p>
+
+<div class="diagram"><pre class="mermaid">
+flowchart TD
+  START([Open the app]) --> LOGIN["Welcome / Log in page"]
+  LOGIN -- "Log in" --> HOME
+  LOGIN -- "Create account" --> HOME
+  HOME["Home: Hello, student"]
+
+  HOME -- "Resume lesson" --> LESSON
+  HOME -- "Start quiz" --> QUIZ
+  HOME -- "Add a source" --> SOURCES
+
+  subgraph MENU["Sidebar menu (always visible after login)"]
+    direction LR
+    M1[Home]
+    M2[Notebooks]
+    M3[Lessons]
+    M4[My Sources]
+    M5[Activities]
+    M6[Quizzes]
+    M7[Braille]
+    M8[Settings]
+  end
+
+  NB["Notebooks: My notebooks"]
+  LESSON["Lessons: chat with the AI teacher"]
+  SOURCES["My Sources: Add a learning source"]
+  ACT["Activities: create assessments"]
+  QUIZ["Quizzes: take an activity"]
+  BRAILLE["Braille translator"]
+  SET["Accessibility settings"]
+
+  M2 --> NB
+  M3 --> LESSON
+  M4 --> SOURCES
+  M5 --> ACT
+  M6 --> QUIZ
+  M7 --> BRAILLE
+  M8 --> SET
+  M1 --> HOME
+
+  NB -- "Teach" --> LESSON
+  NB -- "Sources" --> SOURCES
+  LESSON -- "Go to notebooks (no notebook yet)" --> NB
+  SOURCES -- "Go to notebooks (no notebook yet)" --> NB
+  QUIZ -- "Go to activities (no activity yet)" --> ACT
+  ACT -- "Publish, then take in Quizzes" --> QUIZ
+
+  HOME -. "Log out (sidebar)" .-> LOGIN
+  NB -. "Log out (sidebar)" .-> LOGIN
+  SET -. "Log out (sidebar)" .-> LOGIN
+</pre></div>
+
+<h3>Summary of moves</h3>
+<table>
+  <tr><th>From</th><th>Action</th><th>Goes to</th></tr>
+  <tr><td>Log in page</td><td>Log in or Create account</td><td>Home</td></tr>
+  <tr><td>Home</td><td>Resume lesson</td><td>Lessons</td></tr>
+  <tr><td>Home</td><td>Start quiz</td><td>Quizzes</td></tr>
+  <tr><td>Home</td><td>Add a source</td><td>My Sources</td></tr>
+  <tr><td>Notebooks</td><td>Teach (on a notebook)</td><td>Lessons, with that notebook selected</td></tr>
+  <tr><td>Notebooks</td><td>Sources (on a notebook)</td><td>My Sources, with that notebook selected</td></tr>
+  <tr><td>Lessons, My Sources, Quizzes</td><td>Go to notebooks / Go to activities (shown only when there is nothing to open yet)</td><td>Notebooks or Activities</td></tr>
+  <tr><td>Any page</td><td>Sidebar menu item</td><td>That page</td></tr>
+  <tr><td>Any page</td><td>Log out (sidebar)</td><td>Log in page</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s2">2. Getting started</h2>
+<h3>Start the app (Windows)</h3>
+<ol>
+  <li>Open the project folder and double-click <code>run.bat</code>. The first run creates a Python environment in <code>.venv</code>, installs the requirements and sets up the database.</li>
+  <li>Two windows open. The back end (API) runs in one; the front end (the web page) runs in the other.</li>
+  <li>Open the address Streamlit prints, normally <code>http://localhost:8501</code>.</li>
+  <li>Click <b>Create account</b> with an email and a password of 8 characters or more. The next time, use <b>Log in</b>.</li>
+</ol>
+<div class="note">Keep the back-end window open while you use the app. If it closes, pages will show connection errors.</div>
+
+<h3>First use</h3>
+<ol>
+  <li>Go to <b>Notebooks</b> and create a notebook.</li>
+  <li>Go to <b>My Sources</b>, choose the notebook, and add material as pasted text, a website link, or an uploaded file.</li>
+  <li>Go to <b>Lessons</b>, pick the notebook and press <b>Teach next chapter</b>, or ask a question in the box at the bottom.</li>
+  <li>To test learners, go to <b>Activities</b>, create an activity, add questions and options, then press <b>Publish</b>. It appears under <b>Quizzes</b>.</li>
+</ol>
+
+<!-- ============================================================ -->
+<h2 id="s3">3. Screens and layouts</h2>
+<p>All screens use the black, yellow and white theme. The sidebar on the left is present on every page after login. The layouts below show the main areas; labels are the exact text on screen.</p>
+
+<h3>3.1 Sidebar (every page, after login)</h3>
+<pre class="layout">
++----------------------------+
+| LearnAble                  |
+|                            |
+|  Home                      |
+|  Notebooks                 |
+|  Lessons                   |
+|  My Sources                |
+|  Activities                |
+|  Quizzes                   |
+|  Braille                   |
+|  Settings                  |
+|                            |
+| [ Say a command ]  (only   |
+|   if voice commands are on)|
+| [ Or type a command ]      |
+| [ Log out ]                |
++----------------------------+
+</pre>
+<p>When hands-free listening is on, a small control appears at the top of the page to start and stop it. When voice commands are on, the <b>Say a command</b> box appears in the sidebar.</p>
+
+<h3>3.2 Log in page (Welcome)</h3>
+<pre class="layout">
++--------------------------------------------------+
+| Welcome                                          |
+| (information notice, if any)                     |
+|                                                  |
+| Email                                            |
+| [______________________________________]         |
+| Password (8 characters or more)                  |
+| [______________________________________]         |
+|                                                  |
+| [ Log in ]        [ Create account ]             |
++--------------------------------------------------+
+</pre>
+
+<h3>3.3 Home</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Hello, student                                                       |
+|                                                                      |
+|  Continue learning        Next quiz             Add your own material|
+|  [ Resume lesson ]        [ Start quiz ]        [ Add a source ]     |
++----------------------------------------------------------------------+
+</pre>
+<p><b>Resume lesson</b> is disabled until a notebook has a lesson. <b>Start quiz</b> is disabled until there is an activity to take.</p>
+
+<h3>3.4 Notebooks (My notebooks)</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| My notebooks                                                         |
+| +------------------------------------------------------------------+ |
+| | Create a notebook                                                | |
+| | Notebook title  [__________________________]                     | |
+| | Description (optional)  [__________________]                     | |
+| | Visibility  [ private v ]                                        | |
+| | [ Create notebook ]                                              | |
+| +------------------------------------------------------------------+ |
+|                                                                      |
+| > My biology notes (private, active)                                 |
+|     Sources: 3                                                       |
+|     [ Teach ]   [ Sources ]   [ Delete ]  (Delete is for the owner)  |
+| > ...                                                                |
++----------------------------------------------------------------------+
+</pre>
+
+<h3>3.5 My Sources (Add a learning source)</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Add a learning source                                                |
+| Notebook  [ My biology notes v ]                                     |
+| [ Direct text ] [ Website link ] [ Upload document ]                 |
+| +------------------------------------------------------------------+ |
+| | Direct text:  Source title (optional), Paste your text (box),     | |
+| |               [ Add text source ]                                 | |
+| | Website link: Website URL, Source title (optional),               | |
+| |               [ Add link source ]                                 | |
+| | Upload:       Upload PDF, DOCX, TXT or other supported file,      | |
+| |               Source title (optional), [ Upload and process ]       | |
+| +------------------------------------------------------------------+ |
+|                                                                      |
+| Sources in this notebook                                             |
+| > Cell division notes - text (ready)                                 |
+|     chunks stored in the vector database                             |
+|     View extracted text  |  [ Reprocess ]  [ Delete ]                 |
++----------------------------------------------------------------------+
+</pre>
+<p>Supported upload types include TXT, PDF, DOCX, PPTX, XLSX and audio or video formats (MP3, WAV, M4A, MP4). Files are limited by the <code>MAX_UPLOAD_MB</code> setting (default 20 MB).</p>
+
+<h3>3.6 Lessons</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| My biology notes                                                     |
+| Notebook [ My biology notes v ]        Conversation [ Learning v ]   |
+| [ New conversation ]                                                 |
+| 3 source(s) ready                                                    |
+|                                                                      |
+|  (user)  Teach me the next chapter                                   |
+|                                                                      |
+|  (AI)    Chapter 1: Cell division                                    |
+|  +--------------------------------------------------------------+    |
+|  |  Page text in a yellow-bordered box                          |    |
+|  |                                                              |    |
+|  +--------------------------------------------------------------+    |
+|  [ Read aloud ]   [ Back ]   Page 1 of 3   [ Next ]                  |
+|  > Transcript            Sources: Cell division notes                |
+|                                                                      |
+| [ Teach next chapter ]   [ Summarize ]   [ Practice questions ]      |
+| [ Ask about your sources or request a chapter ............... ]      |
++----------------------------------------------------------------------+
+</pre>
+<p>Each AI answer is shown as pages. <b>Back</b> and <b>Next</b> move between them. The three buttons ask the AI for the next chapter, a summary, or practice questions. The box at the bottom takes any question.</p>
+
+<h3>3.7 Activities</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Activities                                                           |
+| +------------------------------------------------------------------+ |
+| | Create an assignment or assessment                               | |
+| | Title, Description (optional), Type [assignment/assessment]      | |
+| | Visibility [private/public], Link to a notebook (optional)       | |
+| | [ Create ]                                                       | |
+| +------------------------------------------------------------------+ |
+| Your activities  [ Water cycle quiz (draft) v ]                      |
+| [ Publish ]   [ Archive ]                                            |
+| +------------------------------------------------------------------+ |
+| | Add a question                                                   | |
+| | Question [______]   Question type [mcq / descriptive]            | |
+| | Marks [ 1.0 ]   Expected answer (optional)   Explanation         | |
+| | [ Add question ]                                                 | |
+| +------------------------------------------------------------------+ |
+| +------------------------------------------------------------------+ |
+| | MCQ options  (up to 5 option boxes)                              | |
+| | Option 1 text [__________]  [x] Correct answer   [ Delete ]      | |
+| | Option 2 text [__________]  [ ] Correct answer   [ Delete ]      | |
+| | [ Add option box ]                 [ Push options ]              | |
+| +------------------------------------------------------------------+ |
+| Questions (2)                                                        |
+| > What turns water into vapour?  (mcq, 1 mark)  [ Delete question ]  |
++----------------------------------------------------------------------+
+</pre>
+<p><b>Add option box</b> adds one box, up to five; the button is greyed out at five. <b>Delete</b> removes a box before it is saved. <b>Push options</b> saves all the filled-in boxes to the question at once. It needs at least two options and at least one ticked as correct.</p>
+
+<h3>3.8 Quizzes</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Quizzes                                                              |
+| Choose an activity  [ Water cycle quiz v ]                           |
+| Water cycle quiz                                                     |
+| Assessment | published | private                                         |
+|                                                                      |
+| 1. What turns water into vapour?                                     |
+|      ( ) Cold wind                                                   |
+|      ( ) Moonlight                                                   |
+|      (o) Heat from the sun                                           |
+| 2. Describe the cycle in your own words.                             |
+|      [ text box                                               ]      |
+|                                                                      |
+| [ Submit answers ]                                                   |
+|                                                                      |
+| After submitting:  Marks obtained: 1                                 |
+|   question name  -  1 mark(s)   feedback                             |
+|   [ Try again ]                                                      |
+| > Previous attempts                                                  |
++----------------------------------------------------------------------+
+</pre>
+<p>Multiple-choice answers are marked immediately. Written answers are marked by the AI when it is set up; otherwise they are saved for manual review.</p>
+
+<h3>3.9 Braille translator</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Braille translator                                                   |
+| Voice to text: record in English   [ microphone ]                    |
+| [ Convert recording to text ]                                        |
+| Type or edit your text (English)                                     |
+| [ ____________________________________________________________ ]     |
+| (mode choice)                                                        |
+| [ Text to voice ]                                                    |
+| Braille (Grade 1)                                                    |
+| [ Download Braille (.txt) ]                                          |
+| PDF file name [ braille ]   [ Download Braille PDF ]                 |
++----------------------------------------------------------------------+
+</pre>
+<p>The translator uses Unified English Braille Grade 1. Recordings are converted to text on the server, so the typed text box then holds what was spoken.</p>
+
+<h3>3.10 Accessibility settings</h3>
+<pre class="layout">
++----------------------------------------------------------------------+
+| Accessibility settings                                               |
+| +----------------+  +----------------+  +----------------+           |
+| | Reading and    |  | Voice          |  | Screen reader  |           |
+| | listening      |  | [ ] Voice input|  | [x] Read hovered|          |
+| | [x] Read aloud |  | [ ] Commands   |  |   or focused    |          |
+| |  automatically |  | [ ] Confirm    |  | [x] Describe   |           |
+| | [ ] Transcript |  | [ ] Hands-free |  |   images/icons |           |
+| | Speech speed   |  |                |  |                |           |
+| +----------------+  +----------------+  +----------------+           |
+| +----------------+  +----------------+  +----------------+           |
+| | Keyboard       |  | Learning       |  | Multilingual   |           |
+| | navigation     |  | Simplified     |  | support        |           |
+| |                |  | screens        |  | Interface lang |           |
+| +----------------+  +----------------+  +----------------+           |
+| +----------------+  +----------------+                               |
+| | Visual comfort |  | Display        |                               |
+| | Dyslexia font  |  | High contrast  |                               |
+| | Reduce motion  |  | large text     |                               |
+| +----------------+  +----------------+                               |
+|                                                                      |
+| [ Save settings ]                                                    |
++----------------------------------------------------------------------+
+</pre>
+<p>The wireframe is approximate: the eight category names are exact, but checkbox labels are shortened. The Settings page shows the full wording.</p>
+<p>Settings are saved to your account, so they follow you to any browser. Speech and hover reading need a browser with speech support (Edge or Chrome are recommended). Hands-free listening needs Chrome or Edge.</p>
+
+<!-- ============================================================ -->
+<h2 id="s4">4. Keyboard and screen reader</h2>
+<table>
+  <tr><th>Key</th><th>Action</th><th>Setting needed</th></tr>
+  <tr><td>Alt + H / N / L / Q / A / B / S / T</td><td>Open Home / Notebooks / Lessons / Quizzes / Activities / Braille / My Sources / Settings</td><td>Keyboard shortcuts on or off</td></tr>
+  <tr><td>Up / Down arrow</td><td>Move focus to the previous or next item on the page</td><td>Keyboard arrow and Space navigation</td></tr>
+  <tr><td>Left / Right arrow</td><td>Move focus between the menu (sidebar) and the display only</td><td>Keyboard arrow and Space navigation</td></tr>
+  <tr><td>Space (one tap)</td><td>Press the focused control</td><td>Keyboard arrow and Space navigation</td></tr>
+  <tr><td>Space (two taps)</td><td>Go back</td><td>Keyboard arrow and Space navigation</td></tr>
+  <tr><td>Space (three taps)</td><td>Go to Home</td><td>Keyboard arrow and Space navigation</td></tr>
+  <tr><td>Mouse over or keyboard focus</td><td>Speaks the name of menus, buttons, links, fields and headings</td><td>Read hovered or focused controls aloud</td></tr>
+  <tr><td>Mouse over an image or icon</td><td>Speaks its description</td><td>Describe images and icons</td></tr>
+</table>
+<div class="note">Typing in a text box, selection list or slider is not affected by the arrow keys or Space. Those keys work normally inside fields.</div>
+
+<!-- ============================================================ -->
+<h2 id="s5">5. Architecture</h2>
+
+<h3>5.1 System overview</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  subgraph CLIENT["User's browser (Edge or Chrome)"]
+    UI["Streamlit pages"]
+    JS["Browser scripts: voice, hover reading, keyboard navigation"]
+    WS["Web Speech API (speak and listen)"]
+  end
+
+  subgraph FRONT["Front end (frontend/)"]
+    APP["app.py: navigation and sidebar"]
+    VIEWS["views/: login, home, notebooks, sources, lesson, activities, quiz, braille, settings"]
+    API["api.py: HTTP client with login token"]
+    SVC_F["services/: speech, braille, text format, preferences, voice commands"]
+  end
+
+  subgraph BACK["Back end (backend/app/)"]
+    ROUTES["api/v1: REST routes"]
+    LOGIC["services/: auth, notebooks, sources, RAG, evaluation, accessibility"]
+    AI["LLM service (external or local teaching)"]
+    VEC["Chroma vector store and embeddings"]
+    DOC["Document processing: PDF, DOCX, PPTX, XLSX, text, URL"]
+  end
+
+  subgraph DATA["Storage"]
+    DB[("SQL database: SQLite by default, PostgreSQL optional")]
+    FILES[("Uploaded files folder")]
+    CHROMA[("Chroma folder")]
+  end
+
+  EXT[("External LLM API (optional)")]
+
+  UI --> APP --> VIEWS
+  VIEWS --> API
+  VIEWS --> SVC_F
+  JS --> UI
+  UI --> WS
+  API -- "HTTP JSON, Bearer token" --> ROUTES
+  ROUTES --> LOGIC
+  LOGIC --> DB
+  LOGIC --> DOC
+  DOC --> FILES
+  LOGIC --> VEC --> CHROMA
+  LOGIC --> AI
+  AI -. "only if a key is set" .-> EXT
+</pre></div>
+
+<h3>5.2 Layers</h3>
+<table>
+  <tr><th>Layer</th><th>Folder</th><th>Responsibility</th></tr>
+  <tr><td>Front end</td><td><code>frontend/</code></td><td>Streamlit pages, sidebar, page helpers (speech, hover reading, keyboard), login token kept in the browser session.</td></tr>
+  <tr><td>Shared helpers</td><td><code>services/</code></td><td>Speech (text to voice, voice to text), Braille translation, document text cleaning, preference catalogue, voice command matching.</td></tr>
+  <tr><td>API</td><td><code>backend/app/api/v1/</code></td><td>REST routes grouped by area: auth, users, accessibility, notebooks, sources, conversations, activities, submissions.</td></tr>
+  <tr><td>Business logic</td><td><code>backend/app/services/</code></td><td>Auth, notebooks, sources, RAG teaching, evaluation, accessibility preferences, document processing, vector store, LLM.</td></tr>
+  <tr><td>Schemas</td><td><code>backend/app/schemas/</code></td><td>Request and response shapes checked by Pydantic.</td></tr>
+  <tr><td>Models and database</td><td><code>backend/app/models/</code>, <code>database/</code></td><td>SQLAlchemy tables and the connection. Migrations in <code>backend/migrations/</code> (Alembic).</td></tr>
+  <tr><td>Security</td><td><code>backend/app/core/</code></td><td>Password hashing (bcrypt), signed login tokens (JWT), current-user check.</td></tr>
+  <tr><td>Tests</td><td><code>tests/</code>, <code>backend/tests/</code></td><td>Automated checks of the back end and helpers, run with <code>pytest</code>.</td></tr>
+</table>
+
+<h3>5.3 Folder structure</h3>
+<div class="file-tree">
+Giftabled_AccessibilityFirstLearningExperience/
+├── run.bat / run.sh            start back end and front end
+├── requirements.txt            runtime packages
+├── requirements-dev.txt        test packages
+├── .env.example                settings template (copy to .env)
+├── backend/
+│   ├── main.py                 starts the API
+│   ├── alembic.ini, migrations/  database migrations
+│   ├── tests/                  back-end tests
+│   └── app/
+│       ├── main.py             creates the FastAPI app, seeds accessibility features
+│       ├── api/v1/             REST routes (auth, users, accessibility, notebooks,
+│       │                       sources, conversations, activities, submissions)
+│       ├── core/               config, security, current-user dependency
+│       ├── database/           engine, session, base class
+│       ├── models/             16 database tables
+│       ├── schemas/            request and response shapes
+│       ├── services/           business logic (RAG, LLM, Chroma, documents, evaluation)
+│       └── utils/              file upload and validation
+├── frontend/
+│   ├── app.py                  navigation, sidebar, page order
+│   ├── api.py                  calls the back end
+│   ├── ui.py                   shared look, page box, speech widgets, page helpers
+│   ├── voice_hover.py          hover and focus reading script
+│   ├── keyboard_nav.py         arrow keys and Space navigation script
+│   ├── handsfree.py            hands-free listening
+│   ├── commands.py             voice and typed commands
+│   └── views/                  one file per page
+├── services/                   shared helpers: speech, braille, text format, preferences
+└── tests/                      tests for helpers and speech
+</div>
+
+<h3>5.4 Components and what they depend on</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart TD
+  subgraph V["Views"]
+    LOGIN_V[login] --- HOME_V[dashboard]
+    NB_V[notebooks] --- SRC_V[sources]
+    LES_V[lesson] --- ACT_V[activities]
+    QZ_V[quiz] --- BR_V[braille] --- SET_V[settings]
+  end
+  subgraph R["Back-end services"]
+    AUTH_S[auth_service]
+    NB_S[notebook_service]
+    SRC_S[source_service]
+    RAG_S[rag_service]
+    LLM_S[llm_service]
+    EMB_S[embedding_service]
+    CHR_S[chroma_store]
+    DOC_S[document_processor]
+    EVAL_S[evaluation_service]
+    ACC_S[accessibility_service]
+  end
+  LOGIN_V --> AUTH_S
+  NB_V --> NB_S
+  SRC_V --> SRC_S
+  LES_V --> RAG_S
+  ACT_V --> EVAL_S
+  QZ_V --> EVAL_S
+  SET_V --> ACC_S
+  SRC_S --> DOC_S
+  SRC_S --> RAG_S
+  RAG_S --> CHR_S --> EMB_S
+  RAG_S --> LLM_S
+  EVAL_S --> LLM_S
+  NB_S --> RAG_S
+</pre></div>
+
+<!-- ============================================================ -->
+<h2 id="s6">6. Data model</h2>
+<p>The database has 16 tables. The diagram shows the main relationships and leaves out some columns.</p>
+<div class="diagram"><pre class="mermaid">
+erDiagram
+  users ||--o| user_profiles : has
+  users ||--o{ user_feature_preferences : sets
+  accessibility_features ||--o{ user_feature_preferences : "is set in"
+  users ||--o{ notebooks : owns
+  notebooks ||--o{ notebook_sources : contains
+  notebook_sources ||--o{ source_processing_jobs : "processed by"
+  notebooks ||--o{ ai_conversations : has
+  ai_conversations ||--o{ ai_messages : contains
+  ai_messages ||--o{ ai_message_sources : cites
+  users ||--o{ activities : creates
+  notebooks o|--o{ activities : "linked to"
+  activities ||--o{ activity_questions : has
+  activity_questions ||--o{ question_options : offers
+  activities ||--o{ activity_attempts : "taken as"
+  activity_attempts ||--o{ question_responses : records
+  question_responses ||--o{ response_selected_options : picks
+  question_options ||--o{ response_selected_options : "picked in"
+</pre></div>
+
+<h3>Table list</h3>
+<table>
+  <tr><th>Group</th><th>Tables</th></tr>
+  <tr><td>Users</td><td>users, user_profiles</td></tr>
+  <tr><td>Accessibility</td><td>accessibility_features, user_feature_preferences</td></tr>
+  <tr><td>Notebooks and sources</td><td>notebooks, notebook_sources, source_processing_jobs</td></tr>
+  <tr><td>Teaching</td><td>ai_conversations, ai_messages, ai_message_sources</td></tr>
+  <tr><td>Activities</td><td>activities, activity_questions, question_options</td></tr>
+  <tr><td>Results</td><td>activity_attempts, question_responses, response_selected_options</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s7">7. Flows</h2>
+
+<h3>7.1 Log in and create account</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Front end (login page)
+  participant API as Back end (auth)
+  participant DB as Database
+  U->>FE: Enter email and password, press Log in or Create account
+  FE->>API: POST /api/v1/auth/login (or /register)
+  API->>DB: Find user, check bcrypt password hash
+  DB-->>API: User row
+  API-->>FE: Signed login token (JWT, 7 days by default)
+  FE->>API: GET /accessibility/preferences
+  API-->>FE: The user's saved settings
+  FE->>API: GET /auth/me
+  API-->>FE: User id
+  FE-->>U: Home page, with settings applied
+</pre></div>
+
+<h3>7.2 Adding a learning source and processing it</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as My Sources page
+  participant API as Sources API
+  participant SS as source_service
+  participant DP as document_processor
+  participant RAG as rag_service
+  participant EMB as Embeddings
+  participant CH as Chroma store
+  participant DB as Database
+  U->>FE: Paste text, give a link, or upload a file
+  FE->>API: POST /sources/text, /sources/url or /sources/upload
+  API->>SS: Save the source for the notebook
+  SS->>DB: Create notebook_sources row (status: pending)
+  alt file or link
+    SS->>DP: Extract text (PDF pages, DOCX, PPTX, XLSX, audio, web page)
+    DP-->>SS: Text, one entry per page where known
+  end
+  SS->>RAG: process_source
+  RAG->>RAG: Clean text and split into chunks
+  RAG->>EMB: Make an embedding for each chunk
+  RAG->>CH: Store chunks in the notebook's collection
+  RAG->>DB: Job row with chunk count, status completed
+  API-->>FE: Source with status
+  FE-->>U: Source listed with its status and chunk count
+</pre></div>
+
+<h3>7.3 Lesson teaching (AI conversation)</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Lessons page
+  participant API as Conversations API
+  participant RAG as rag_service
+  participant CH as Chroma store
+  participant LLM as llm_service
+  participant EXT as External AI (optional)
+  participant DB as Database
+  U->>FE: Press Teach next chapter, Summarize, Practice questions, or type a question
+  FE->>API: POST /conversations/{id}/messages (content, intent)
+  API->>RAG: teach(...)
+  RAG->>DB: Save the student's message
+  RAG->>CH: Search the notebook's chunks (or read all chunks for chapters)
+  RAG->>LLM: teach(chunks, question, intent, history)
+  alt external AI key is set
+    LLM->>EXT: Send the question with source excerpts only
+    EXT-->>LLM: Answer
+  else no key
+    LLM->>LLM: Build chapters and answer locally from the excerpts
+  end
+  LLM-->>RAG: Answer, message type, source references
+  RAG->>DB: Save assistant message and its sources
+  API-->>FE: Updated conversation
+  FE-->>U: Answer shown in pages, with Read aloud and Sources
+</pre></div>
+
+<h3>7.4 Activity authoring and publishing</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart TD
+  A[Create activity: title, type, visibility, optional notebook] --> B[Add a question]
+  B --> C{Question type}
+  C -- mcq --> D[Add up to 5 option boxes]
+  D --> E[Tick correct answer on each option]
+  E --> F[Press Push options: at least 2 options, at least 1 correct]
+  F --> G[Options saved to the question]
+  C -- descriptive --> H[Optional expected answer and explanation]
+  G --> I{More questions?}
+  H --> I
+  I -- yes --> B
+  I -- no --> J[Press Publish]
+  J --> K[Activity appears under Quizzes]
+  K --> L[Press Archive to take it off]
+</pre></div>
+
+<h3>7.5 Taking a quiz and marking it</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Quizzes page
+  participant API as Submissions API
+  participant EV as evaluation_service
+  participant LLM as llm_service
+  participant DB as Database
+  U->>FE: Choose activity
+  FE->>API: POST /activities/{id}/attempts
+  API->>DB: Create attempt
+  U->>FE: Answer questions, press Submit answers
+  FE->>API: POST /attempts/{id}/responses (one per question)
+  API->>DB: Save response and selected options
+  FE->>API: POST /attempts/{id}/submit
+  loop each response
+    alt multiple choice
+      EV->>DB: Compare selected options with correct ones
+      EV-->>DB: Marks: full or zero, with feedback
+    else written answer, AI marking on
+      EV->>LLM: evaluate_descriptive(question, expected answer, answer)
+      LLM-->>EV: Marks and feedback
+    else written answer, AI marking off
+      EV-->>DB: Saved for manual review, or answer recorded
+    end
+  end
+  API-->>FE: Attempt result with marks and feedback
+  FE-->>U: Marks obtained, feedback, Try again
+</pre></div>
+
+<h3>7.6 Saving accessibility settings</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  actor U as Student
+  participant FE as Settings page
+  participant API as Accessibility API
+  participant DB as Database
+  U->>FE: Change settings, press Save settings
+  FE->>API: PUT /accessibility/preferences (all values)
+  API->>API: Check each value's type and choice
+  alt value not allowed
+    API-->>FE: 422 error, nothing saved
+  else all values valid
+    API->>DB: Update the user's preference rows
+    API-->>FE: Saved values
+    FE-->>U: Settings apply on the next page run
+  end
+</pre></div>
+
+<h3>7.7 Voice commands and hands-free listening</h3>
+<div class="diagram"><pre class="mermaid">
+flowchart LR
+  MIC[Microphone] --> HF{Hands-free listening on?}
+  HF -- yes --> REC[Browser speech recognition, continuous]
+  HF -- no --> BTN[Say a command: record once]
+  REC --> MATCH[Match words to a page name]
+  BTN --> STT[Convert recording to text on server]
+  STT --> MATCH
+  TYPED[Or type a command] --> MATCH
+  MATCH --> CONF{Confirmation on?}
+  CONF -- yes --> ASK[Ask Yes or No]
+  CONF -- no --> GO[Open the page]
+  ASK -- Yes --> GO
+</pre></div>
+
+<!-- ============================================================ -->
+<h2 id="s8">8. Configuration</h2>
+<p>Settings are read from a file named <code>.env</code> in the project folder. Copy <code>.env.example</code> to <code>.env</code> to start. Never commit <code>.env</code> to GitHub.</p>
+<table>
+  <tr><th>Setting</th><th>Default</th><th>Purpose</th></tr>
+  <tr><td>DATABASE_URL</td><td>sqlite:///learnable.db</td><td>Where data is stored. Set a PostgreSQL address to use PostgreSQL.</td></tr>
+  <tr><td>API_URL</td><td>http://localhost:8000</td><td>Address of the back end, used by the front end.</td></tr>
+  <tr><td>JWT_SECRET</td><td>random at each start if empty</td><td>Signs login tokens. Set a long fixed value so logins survive restarts.</td></tr>
+  <tr><td>JWT_EXPIRE_MINUTES</td><td>10080 (7 days)</td><td>How long a login lasts.</td></tr>
+  <tr><td>LLM_PROVIDER</td><td>auto</td><td>auto uses the external AI only when a key is set; openai always uses it.</td></tr>
+  <tr><td>LLM_API_KEY, LLM_MODEL, LLM_BASE_URL</td><td>empty, gpt-4o-mini, OpenAI address</td><td>External AI connection. Leave the key empty to use local teaching.</td></tr>
+  <tr><td>EMBEDDING_PROVIDER, EMBEDDING_MODEL</td><td>local, hashed-ngram-384</td><td>How text is turned into searchable vectors. The local option needs no internet.</td></tr>
+  <tr><td>CHROMA_PERSIST_DIR</td><td>./backend/storage/chroma</td><td>Folder for the vector store.</td></tr>
+  <tr><td>FILE_STORAGE_DIR</td><td>./backend/storage/uploads</td><td>Folder for uploaded files.</td></tr>
+  <tr><td>MAX_UPLOAD_MB</td><td>20</td><td>Largest upload allowed.</td></tr>
+  <tr><td>CORS_ORIGINS</td><td>localhost:8501</td><td>Addresses allowed to call the back end.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="s9">9. API reference</h2>
+<p>All routes start with <code>/api/v1</code>. Most routes need the login token. The list of accessibility features is public, and register, login and the health check need no token.</p>
+<table>
+  <tr><th>Area</th><th>Routes</th></tr>
+  <tr><td>Health</td><td>GET /health</td></tr>
+  <tr><td>Auth</td><td>POST /auth/register, POST /auth/login, POST /auth/logout, GET /auth/me</td></tr>
+  <tr><td>Users</td><td>GET /users/me, GET and PUT /users/me/profile</td></tr>
+  <tr><td>Accessibility</td><td>GET /accessibility/features, GET /accessibility/preferences, GET /accessibility/preferences/details, PUT /accessibility/preferences, PUT /accessibility/preferences/{feature_name}</td></tr>
+  <tr><td>Notebooks</td><td>GET and POST /notebooks, GET, PUT and DELETE /notebooks/{notebook_id}</td></tr>
+  <tr><td>Sources</td><td>GET /sources/notebook/{notebook_id}, POST /sources/text, POST /sources/url, POST /sources/upload, GET /sources/{source_id}, POST /sources/{source_id}/reprocess, DELETE /sources/{source_id}</td></tr>
+  <tr><td>Conversations</td><td>GET and POST /conversations, GET /conversations/{id}, POST /conversations/{id}/messages, GET /conversations/{id}/messages/{message_id}/sources</td></tr>
+  <tr><td>Activities</td><td>GET and POST /activities, GET, PUT and DELETE /activities/{id}, POST /activities/{id}/publish, POST /activities/{id}/archive, POST /activities/{id}/questions, PUT and DELETE /questions/{id}, POST /questions/{id}/options, PUT and DELETE /options/{id}</td></tr>
+  <tr><td>Submissions</td><td>POST and GET /activities/{id}/attempts, GET /attempts/{id}, POST /attempts/{id}/responses, POST /attempts/{id}/submit, GET /attempts/{id}/result</td></tr>
+</table>
+<p>The interactive API documentation is available at <code>http://localhost:8000/docs</code> while the back end runs.</p>
+
+<!-- ============================================================ -->
+<h2 id="s10">10. Troubleshooting</h2>
+<table>
+  <tr><th>Problem</th><th>Cause and fix</th></tr>
+  <tr><td>Pages show connection errors</td><td>The back-end window is closed or not started. Run <code>run.bat</code> again.</td></tr>
+  <tr><td>Setup stops with "table users already exists"</td><td>An old <code>learnable.db</code> from the previous version is in the folder. Move it aside (for example <code>Move-Item learnable.db learnable_old_backup.db</code>) and run <code>run.bat</code> again.</td></tr>
+  <tr><td>Logged out after a while</td><td>The login token has expired (7 days by default). Log in again.</td></tr>
+  <tr><td>Settings do not apply to my old account</td><td>Defaults are applied when an account is created. Open Settings, tick the options you want and press Save settings.</td></tr>
+  <tr><td>Hover reading is silent</td><td>Check the Screen reader settings are on and saved. Use Edge or Chrome, and click on the page once so the browser allows speech.</td></tr>
+  <tr><td>Hands-free listening does not start</td><td>Use Chrome or Edge and allow microphone access.</td></tr>
+  <tr><td>Upload fails</td><td>Check the file type is supported and under the size limit set by MAX_UPLOAD_MB.</td></tr>
+  <tr><td>Lesson answers are basic</td><td>No external AI key is set, so local teaching is used. Add LLM_API_KEY in .env for AI teaching.</td></tr>
+</table>
+
+</main>
+
+<script>
+  mermaid.initialize({ startOnLoad: true, theme: "default", securityLevel: "loose", themeVariables: { fontSize: "20px", fontFamily: "Arial, sans-serif" }, flowchart: { useMaxWidth: false, htmlLabels: true, nodeSpacing: 60, rankSpacing: 80, padding: 20 }, sequence: { useMaxWidth: false, actorMargin: 70, messageMargin: 45, boxMargin: 12, actorFontSize: 20, messageFontSize: 19, noteFontSize: 18 }, er: { useMaxWidth: false, fontSize: 18 } });
+</script>
+<script>
+  (function () {
+    var STEP = 0.25, MIN = 0.5, MAX = 2.5;
+    function setup() {
+      document.querySelectorAll('.diagram').forEach(function (box) {
+        var target = box.querySelector('.mermaid');
+        if (!target || box.querySelector('.zoom-bar')) { return; }
+        var level = 1;
+        var bar = document.createElement('div');
+        bar.className = 'zoom-bar';
+        bar.innerHTML = '<button type="button" data-act="out" aria-label="Zoom out">&minus; Zoom out</button>'
+          + '<span aria-live="polite">100%</span>'
+          + '<button type="button" data-act="in" aria-label="Zoom in">+ Zoom in</button>'
+          + '<button type="button" data-act="reset" aria-label="Reset zoom">Reset</button>';
+        box.insertBefore(bar, target);
+        var label = bar.querySelector('span'), out = bar.querySelector('[data-act=out]'), inn = bar.querySelector('[data-act=in]');
+        function apply() {
+          target.style.zoom = String(level);
+          label.textContent = Math.round(level * 100) + '%';
+          out.disabled = level <= MIN + 1e-6;
+          inn.disabled = level >= MAX - 1e-6;
+        }
+        bar.addEventListener('click', function (e) {
+          var act = e.target.getAttribute && e.target.getAttribute('data-act');
+          if (!act) { return; }
+          if (act === 'in') { level = Math.min(MAX, +(level + STEP).toFixed(2)); }
+          if (act === 'out') { level = Math.max(MIN, +(level - STEP).toFixed(2)); }
+          if (act === 'reset') { level = 1; }
+          apply();
+        });
+        apply();
+      });
+    }
+    // Wait until Mermaid has drawn the diagrams, then add the zoom bars.
+    window.addEventListener('load', function () { setTimeout(setup, 300); });
+  })();
+</script>
+</body>
+</html>
