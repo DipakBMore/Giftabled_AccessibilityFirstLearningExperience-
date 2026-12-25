@@ -1,6 +1,6 @@
-﻿"""Keyboard navigation for accessibility.
+"""Keyboard navigation for accessibility.
 
-Arrow keys move focus. Space key: 1 tap activates, 2 taps goes back, 3 taps goes to Home.
+Up and Down arrows move focus. Left and Right arrows switch between the menu and the display. Space key: 1 tap activates, 2 taps goes back, 3 taps goes to Home.
 Installed once in the parent page so it survives Streamlit reruns.
 """
 
@@ -56,6 +56,39 @@ KEYBOARD_NAV_JS = r"""
     items[idx].focus({preventScroll: false});
   }
 
+  // Left and Right: switch between the menu (sidebar) and the display only.
+  function panelOf(el) {
+    var side = document.querySelector('[data-testid=stSidebar]');
+    var main = document.querySelector('[data-testid=stMain]');
+    if (side && el && side.contains(el)) { return 'menu'; }
+    if (main && el && main.contains(el)) { return 'display'; }
+    return null;
+  }
+
+  function focusMenu() {
+    var side = document.querySelector('[data-testid=stSidebar]');
+    if (!side) { return; }
+    var target = side.querySelector('[data-testid=stSidebarNavLink][aria-current=page]')
+      || side.querySelector('[data-testid=stSidebarNavLink]')
+      || side.querySelector('button');
+    if (target) { target.focus(); }
+  }
+
+  function focusDisplay() {
+    var main = document.querySelector('[data-testid=stMain]');
+    if (!main) { return; }
+    var target = main.querySelector('h1, h2') || main;
+    if (!target.hasAttribute('tabindex')) { target.setAttribute('tabindex', '-1'); }
+    target.focus();
+  }
+
+  function switchPanel(step) {
+    var panel = panelOf(document.activeElement);
+    if (step > 0 && panel === 'menu') { focusDisplay(); return true; }
+    if (step < 0 && panel === 'display') { focusMenu(); return true; }
+    return false;
+  }
+
   function clickFocused() {
     var el = document.activeElement;
     if (!el || el === document.body || el === document.documentElement) { return; }
@@ -96,16 +129,16 @@ KEYBOARD_NAV_JS = r"""
     if (!s.kb_nav) { return; }
     if (e.altKey || e.ctrlKey || e.metaKey) { return; }
     var key = e.key;
-    if (key === 'ArrowDown' || key === 'ArrowRight') {
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
       if (isTyping(e.target)) { return; }
       e.preventDefault();
-      moveFocus(1);
+      moveFocus(key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    if (key === 'ArrowUp' || key === 'ArrowLeft') {
+    // Left and Right only move between the menu (sidebar) and the display.
+    if (key === 'ArrowRight' || key === 'ArrowLeft') {
       if (isTyping(e.target)) { return; }
-      e.preventDefault();
-      moveFocus(-1);
+      if (switchPanel(key === 'ArrowRight' ? 1 : -1)) { e.preventDefault(); }
       return;
     }
     if (key === ' ' || key === 'Spacebar') {

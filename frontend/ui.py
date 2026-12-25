@@ -184,6 +184,19 @@ def show(text, size="1.1rem"):
                 unsafe_allow_html=True)
 
 
+PAGE_RULE = (".lal-page { background:#000000; color:#ffffff; border:3px solid #FFD400; "
+             "font-family:Georgia,Cambria,'Times New Roman',serif; font-size:1.15rem; line-height:1.75; "
+             "width:100%; box-sizing:border-box; margin:12px 0 24px; padding:40px 48px; border-radius:8px; text-align:left; }")
+PAGE_STYLE = f"<style>{PAGE_RULE}</style>"
+
+
+def page(text, font_px=18):
+    """Show one lesson page as a box, like a PDF or Word page. Newlines become line breaks."""
+    body = html.escape(text).replace("\n", "<br>")
+    st.markdown(PAGE_STYLE + f'<div class="lal-page" style="font-size:{font_px}px">{body}</div>',
+                unsafe_allow_html=True)
+
+
 @st.cache_data(show_spinner=False)
 def _audio(text, lang, slow):
     return text_to_audio(text, lang, slow)
