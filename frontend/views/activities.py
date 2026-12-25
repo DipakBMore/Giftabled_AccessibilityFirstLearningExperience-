@@ -2,6 +2,15 @@ import streamlit as st
 from frontend.api import call
 
 
+def _new_option_row():
+    """Give each option box a unique id, so a deleted or pushed box never comes back with old text."""
+    ss = st.session_state
+    ss.setdefault("opt_next", 1)
+    row_id = ss.opt_next
+    ss.opt_next += 1
+    return row_id
+
+
 def render():
     ss = st.session_state
     st.title("Activities")
@@ -69,15 +78,41 @@ def render():
     if qid:
         with st.container(border=True):
             st.subheader("MCQ options")
-            with st.form("new_option"):
-                opt_text = st.text_input("Option text")
-                correct = st.checkbox("Correct answer")
-                if st.form_submit_button("Add option", type="primary"):
-                    if opt_text.strip():
-                        call("POST", f"/api/v1/questions/{qid}/options", option_text=opt_text.strip(),
-                             is_correct=correct)
-                        st.rerun()
-                    st.warning("Enter option text.")
+            rows_key = f"opt_rows_{qid}"
+            if rows_key not in st.session_state:
+                st.session_state[rows_key] = [_new_option_row()]
+            rows = st.session_state[rows_key]
+            st.caption(f"Add up to 5 option boxes, tick the correct answer, then press Push options. "
+                       f"{len(rows)} of 5 boxes in use.")
+            for number, rid in enumerate(list(rows), start=1):
+                c_text, c_ok, c_del = st.columns([5, 2, 1])
+                c_text.text_input(f"Option {number} text", key=f"opt_text_{qid}_{rid}")
+                c_ok.checkbox("Correct answer", key=f"opt_ok_{qid}_{rid}")
+                if c_del.button("Delete", key=f"opt_del_{qid}_{rid}"):
+                    rows.remove(rid)
+                    st.rerun()
+
+            c_add, c_push = st.columns(2)
+            if c_add.button("Add option box", disabled=len(rows) >= 5):
+                rows.append(_new_option_row())
+                st.rerun()
+            if c_push.button("Push options", type="primary", disabled=not rows):
+                filled = []
+                for rid in rows:
+                    text = (st.session_state.get(f"opt_text_{qid}_{rid}") or "").strip()
+                    if text:
+                        filled.append((text, bool(st.session_state.get(f"opt_ok_{qid}_{rid}"))))
+                if len(filled) < 2:
+                    st.warning("Enter at least two options.")
+                elif not any(correct for _, correct in filled):
+                    st.warning("Tick the correct answer.")
+                else:
+                    for text, correct in filled:
+                        call("POST", f"/api/v1/questions/{qid}/options", option_text=text, is_correct=correct)
+                    # New row ids give fresh, empty boxes for the next question.
+                    st.session_state[rows_key] = [_new_option_row()]
+                    st.success(f"Pushed {len(filled)} options to the question.")
+                    st.rerun()
 
     st.subheader(f"Questions ({len(details['questions'])})")
     for q in details["questions"]:
