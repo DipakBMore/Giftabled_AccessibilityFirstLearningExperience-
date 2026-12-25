@@ -3,6 +3,8 @@
 Each release is a Git tag (for example `v0.1.7`). Add new entries at the top under `## Unreleased` until a tag is made.
 
 ## Unreleased
+- Lessons are split into pages: each page is one box with Back and Next. Text is split on paragraph and page breaks and the font size fits each box.
+- Left and Right arrow keys switch focus between the menu and the display only. Up and Down still move between items.
 - My resources list on the Lessons and My Sources pages, with Remove (asks to confirm before deleting).
 
 ## v0.1.8

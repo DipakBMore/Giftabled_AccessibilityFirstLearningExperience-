@@ -1,6 +1,7 @@
 import streamlit as st
 from frontend.api import call
-from frontend.ui import LANGS, SPEECH_LANG, pref, show, speak, speech_highlight
+from frontend.ui import LANGS, SPEECH_LANG, page, pref, show, speak, speech_highlight
+from services.text_format import fit_font_px, lesson_pages, paragraphs
 
 
 def _selected(collection, key, id_key, default=None):
@@ -74,9 +75,14 @@ def render():
         with st.chat_message("assistant"):
             if chapter:
                 st.subheader(chapter)
-            text = msg["message_content"] or ""
+            text = paragraphs(msg["message_content"] or "")
             if pref("simple"):
                 text = text.replace(". ", ".\n\n")
+            # The message is split into pages; each page is one box with its own Back and Next.
+            pages = lesson_pages(text)
+            pkey = f"page_{msg['message_id']}"
+            index = min(ss.get(pkey, 0), len(pages) - 1)
+            text = pages[index]
             tag = "en-IN" if text.isascii() else SPEECH_LANG[pref("lang")]
             lang = "en" if text.isascii() else LANGS[pref("lang")]
             slow = pref("speed") == "Slow"
@@ -84,11 +90,20 @@ def render():
                 speech_highlight(text, tag, 0.8 if slow else 1.0, pref("highlight"),
                                  pref("live_transcript"), False)
             else:
-                show(text)
+                page(text, fit_font_px(text))
                 if pref("auto_read"):
                     speak(text, lang, slow)
                 if st.button("Read aloud", key=f"speak_{msg['message_id']}"):
                     speak(text, lang, slow)
+            if len(pages) > 1:
+                b1, b2, b3 = st.columns([1, 2, 1])
+                if b1.button("Back", key=f"back_{msg['message_id']}", disabled=index == 0):
+                    ss[pkey] = index - 1
+                    st.rerun()
+                b2.caption(f"Page {index + 1} of {len(pages)}")
+                if b3.button("Next", key=f"next_{msg['message_id']}", disabled=index == len(pages) - 1):
+                    ss[pkey] = index + 1
+                    st.rerun()
             if pref("captions"):
                 with st.expander("Transcript"):
                     show(text)
