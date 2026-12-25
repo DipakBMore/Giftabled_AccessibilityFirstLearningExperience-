@@ -1,4 +1,4 @@
-"""Accessibility preferences: the one place that lists every setting, its default and its allowed values.
+﻿"""Accessibility preferences: the one place that lists every setting, its default and its allowed values.
 
 Used by the backend (saving and checking) and the frontend (reading and applying).
 """
@@ -9,9 +9,9 @@ DEFAULTS = {
     # Reading and listening
     "auto_read": False, "captions": True, "live_transcript": False, "highlight": False, "speed": "Normal",
     # Voice
-    "voice": True, "voice_commands": False, "voice_confirm": True,
+    "voice": True, "voice_commands": False, "voice_confirm": True, "hands_free": False,
     # Screen reader
-    "sr_hover": False, "sr_describe": False,
+    "sr_hover": True, "sr_describe": True,
     # Keyboard navigation
     "kb_focus": True, "kb_skip": True, "kb_shortcuts": False,
     # Multilingual support
@@ -44,6 +44,7 @@ LABELS = {
     "voice": "Voice input (speak instead of typing)",
     "voice_commands": "Voice commands on or off",
     "voice_confirm": "Confirm each voice command before it runs",
+    "hands_free": "Hands-free listening (no recording; Chrome or Edge)",
     "sr_hover": "Read hovered or focused controls aloud",
     "sr_describe": "Describe images and icons",
     "kb_focus": "Stronger focus outline",
@@ -67,7 +68,7 @@ FEATURE_CATEGORIES = {
     "auto_read": "Reading and listening", "captions": "Reading and listening",
     "live_transcript": "Reading and listening", "highlight": "Reading and listening",
     "speed": "Reading and listening",
-    "voice": "Voice", "voice_commands": "Voice", "voice_confirm": "Voice",
+    "voice": "Voice", "voice_commands": "Voice", "voice_confirm": "Voice", "hands_free": "Voice",
     "sr_hover": "Screen reader", "sr_describe": "Screen reader",
     "kb_focus": "Keyboard navigation", "kb_skip": "Keyboard navigation",
     "kb_shortcuts": "Keyboard navigation",

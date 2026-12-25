@@ -2,6 +2,18 @@
 
 Each release is a Git tag (for example `v0.1.7`). Add new entries at the top under `## Unreleased` until a tag is made.
 
+## Unreleased
+- My resources list on the Lessons and My Sources pages, with Remove (asks to confirm before deleting).
+
+## v0.1.8
+- Screen reader settings "Read hovered or focused controls aloud" and "Describe images and icons" are on by default.
+- Hover reading moved to its own page script (`frontend/voice_hover.py`). It speaks menus, buttons, links, fields and headings, and reads the current settings on each hover.
+- Hands-free voice commands (new setting, Chrome or Edge): the browser listens continuously and runs page commands, with optional confirmation.
+- Typed command box in the sidebar, which works when the microphone or speech step fails.
+- Voice commands show the real error when speech-to-text fails.
+- WAV recordings are decoded with the standard library, which avoids the audio library error seen on some installs.
+- Speech is unlocked on the first click or key press, so spoken hints work in browsers that block speech until then.
+
 ## v0.1.7
 - Accessibility settings grouped into labelled boxes (Reading and listening, Voice, Screen reader, Keyboard navigation, Learning, Multilingual support, Visual comfort, Display).
 - Live transcript and word highlighting while text is read aloud.

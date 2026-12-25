@@ -6,6 +6,14 @@ from services.speech import transcribe
 from services.voice_commands import match_command
 
 
+def _route(heard):
+    """Match a spoken or typed command and keep it pending until it runs or is cancelled."""
+    match = match_command(heard)
+    st.session_state.pending = {"heard": heard, "match": match} if match else None
+    if not match:
+        st.warning(f'Heard "{heard}", which is not a command.')
+
+
 def voice_command_box(pages):
     """Sidebar box: say a page name, confirm it if the setting is on, then go there."""
     with st.sidebar:
@@ -19,13 +27,15 @@ def voice_command_box(pages):
                 st.session_state.command_digest = digest
                 try:
                     heard = transcribe(data, ".wav")
-                except Exception:
+                except Exception as exc:
                     heard = ""
-                    st.error("Could not understand that. Try again.")
-                match = match_command(heard)
-                st.session_state.pending = {"heard": heard, "match": match} if match else None
-                if not match and heard:
-                    st.warning(f'Heard "{heard}", which is not a command.')
+                    st.error(f"Could not understand that. Details: {exc}")
+                if heard:
+                    _route(heard)
+        with st.form("typed_command", clear_on_submit=True):
+            typed = st.text_input("Or type a command", placeholder="for example Lessons")
+            if st.form_submit_button("Go") and typed.strip():
+                _route(typed.strip())
         pending = st.session_state.get("pending")
         if not pending:
             return

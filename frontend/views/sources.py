@@ -65,7 +65,7 @@ def render():
     for source in sources:
         job = source["jobs"][0] if source["jobs"] else {}
         label = source["source_title"] or source["file_name"] or source["source_url"] or "Source"
-        with st.expander(f"{label} — {source['source_type']} ({source['processing_status']})"):
+        with st.expander(f"{label} - {source['source_type']} ({source['processing_status']})"):
             st.write(f"Status: {source['processing_status']} | Version: {source['source_version']}")
             if job.get("chunk_count") is not None:
                 st.caption(f"{job['chunk_count']} chunks stored in {job.get('vector_database')} ({job.get('vector_collection')})")
@@ -81,6 +81,17 @@ def render():
                 with st.spinner("Reprocessing"):
                     call("POST", f"/api/v1/sources/{source['source_id']}/reprocess")
                 st.rerun()
-            if c2.button("Delete", key=f"del_src_{source['source_id']}"):
-                call("DELETE", f"/api/v1/sources/{source['source_id']}")
+            asking = f"ask_del_src_{source['source_id']}"
+            if st.session_state.get(asking):
+                st.warning(f'Remove "{label}"? This cannot be undone.')
+                y, n = st.columns(2)
+                if y.button("Yes, remove", key=f"yes_{source['source_id']}", type="primary"):
+                    st.session_state.pop(asking, None)
+                    call("DELETE", f"/api/v1/sources/{source['source_id']}")
+                    st.rerun()
+                if n.button("Cancel", key=f"no_{source['source_id']}"):
+                    st.session_state.pop(asking, None)
+                    st.rerun()
+            elif c2.button("Delete", key=f"del_src_{source['source_id']}"):
+                st.session_state[asking] = True
                 st.rerun()

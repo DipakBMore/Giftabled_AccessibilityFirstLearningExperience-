@@ -1,9 +1,11 @@
 import html
 import json
 import re
+import uuid
 
 import streamlit as st
 import streamlit.components.v1 as components
+from frontend.voice_hover import VOICE_HOVER_JS
 from services.preferences import DEFAULTS
 from services.speech import text_to_audio
 
@@ -77,48 +79,30 @@ HELPER_JS = r"""
 <script>
 (function () {
   var P = window.parent, doc = P.document, flags = __FLAGS__;
-  P.__lal = flags;
-  var CONTROL = 'button,a,input,select,textarea,[role=radio],[role=checkbox],[role=option],[role=slider],[role=tab]';
-  function speak(text) {
-    if (!text || !P.speechSynthesis) { return; }
-    P.speechSynthesis.cancel();
-    var u = new P.SpeechSynthesisUtterance(text);
-    u.lang = 'en-IN';
-    P.speechSynthesis.speak(u);
+  var NAMES = {h: 'Home', n: 'Notebooks', l: 'Lessons', q: 'Quizzes', a: 'Activities', b: 'Braille', s: 'My Sources', t: 'Settings'};
+  // The settings are read from a hidden element that every page run rewrites, so they are never stale.
+  function currentFlags() {
+    var el = doc.getElementById('lal-flags');
+    if (el && el.getAttribute('data-flags')) {
+      try { return JSON.parse(el.getAttribute('data-flags')); } catch (err) { }
+    }
+    return flags;
   }
-  function labelOf(el) {
-    var label = el.getAttribute('aria-label') || el.getAttribute('title') || '';
-    if (!label && el.labels && el.labels.length) { label = el.labels[0].innerText; }
-    return (label || el.innerText || el.value || '').trim();
-  }
-  function handle(el) {
-    if (!el || !el.closest) { return; }
-    var control = el.closest(CONTROL);
-    if (control && P.__lal.hover) { speak(labelOf(control)); return; }
-    var image = el.closest('img,svg[role=img]');
-    if (image && P.__lal.describe) {
-      speak(image.getAttribute('alt') || image.getAttribute('aria-label') || 'Image with no description');
+  function shortcut(e) {
+    if (!currentFlags().shortcuts || !e.altKey) { return; }
+    var name = NAMES[(e.key || '').toLowerCase()];
+    if (!name) { return; }
+    var links = doc.querySelectorAll('[data-testid=stSidebarNavLink]');
+    for (var i = 0; i < links.length; i++) {
+      if (links[i].textContent.indexOf(name) !== -1) { e.preventDefault(); links[i].click(); return; }
     }
   }
+  // Installed once per page. It calls the newest run's functions, because the frame that first
+  // installed it can be replaced on a later run.
+  P.__lalShortcut = shortcut;
   if (!P.__lalListeners) {
     P.__lalListeners = true;
-    var timer = null;
-    doc.addEventListener('focusin', function (e) { if (P.__lal.hover) { handle(e.target); } }, true);
-    doc.addEventListener('mouseover', function (e) {
-      clearTimeout(timer);
-      var target = e.target;
-      timer = setTimeout(function () { handle(target); }, 350);
-    }, true);
-    var NAMES = {h: 'Home', n: 'Notebooks', l: 'Lessons', q: 'Quizzes', a: 'Activities', b: 'Braille', s: 'My Sources', t: 'Settings'};
-    doc.addEventListener('keydown', function (e) {
-      if (!P.__lal.shortcuts || !e.altKey) { return; }
-      var name = NAMES[(e.key || '').toLowerCase()];
-      if (!name) { return; }
-      var links = doc.querySelectorAll('[data-testid=stSidebarNavLink]');
-      for (var i = 0; i < links.length; i++) {
-        if (links[i].textContent.indexOf(name) !== -1) { e.preventDefault(); links[i].click(); return; }
-      }
-    });
+    doc.addEventListener('keydown', function (e) { P.__lalShortcut(e); }, true);
   }
   var skip = doc.getElementById('lal-skip');
   if (!flags.skip) {
@@ -143,15 +127,38 @@ HELPER_JS = r"""
 """
 
 
+VOICE_LOADER = r"""
+<script>
+(function () {
+  var doc = window.parent.document;
+  if (doc.getElementById('lal-voice-script')) { return; }
+  var s = doc.createElement('script');
+  s.id = 'lal-voice-script';
+  s.textContent = __CODE__;
+  doc.head.appendChild(s);
+})();
+</script>
+"""
+
+
 def page_helpers(logged_in):
-    """Browser helpers for the skip link, Alt shortcuts, hover and focus reading, and image descriptions."""
-    flags = {
+    """Browser helpers: skip link, Alt shortcuts, and the hover reading and image descriptions."""
+    settings = {
         "skip": logged_in and pref("kb_skip"),
         "shortcuts": logged_in and pref("kb_shortcuts"),
         "hover": logged_in and pref("sr_hover"),
         "describe": logged_in and pref("sr_describe"),
     }
-    _iframe(HELPER_JS.replace("__FLAGS__", json.dumps(flags)), height=1)
+    # The page keeps the current settings in a hidden element, which the hover script reads on each hover.
+    st.markdown('<div id="lal-flags" data-flags="' + html.escape(json.dumps(settings)) + '" style="display:none"></div>',
+                unsafe_allow_html=True)
+    # Hover reading is done by the page script, so the helper frame only handles skip link and shortcuts.
+    helper_flags = {**settings, "hover": False, "describe": False}
+    # The unique comment makes the markup differ on every run, so the browser runs the script again.
+    markup = (VOICE_LOADER.replace("__CODE__", json.dumps(VOICE_HOVER_JS))
+              + HELPER_JS.replace("__FLAGS__", json.dumps(helper_flags))
+              + f"<!-- {uuid.uuid4()} -->")
+    _iframe(markup, height=1)
 
 
 def show(text, size="1.1rem"):

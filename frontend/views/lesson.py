@@ -26,6 +26,7 @@ def render():
         return
 
     notebook_id = _selected(mine, "selected_notebook", "notebook_id")
+    ss.selected_notebook = notebook_id
     notebook = next(n for n in mine if n["notebook_id"] == notebook_id)
     conversations = call("GET", "/api/v1/conversations", params={"notebook_id": notebook_id})
     if not conversations:

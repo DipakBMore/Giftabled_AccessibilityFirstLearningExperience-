@@ -25,3 +25,8 @@ def test_voice_command_matches_page():
 def test_voice_command_no_match():
     assert match_command("hello there") is None
     assert match_command("") is None
+
+
+def test_screen_reader_settings_on_by_default():
+    assert DEFAULTS["sr_hover"] is True
+    assert DEFAULTS["sr_describe"] is True
