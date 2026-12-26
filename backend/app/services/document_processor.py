@@ -104,9 +104,17 @@ def chunk_pages(
     source_id: str,
     chunk_size: int,
     chunk_overlap: int,
+    source_name: str = "",
+    source_type: str = "",
 ) -> list[dict]:
+    """Chunk extracted pages with overlap and rich metadata. Sizes are in characters
+    (settings default targets ~1000 tokens ~= 4000 chars)."""
     chunks: list[dict] = []
+    seen: set[str] = set()
     index = 0
+    # normalize sizes defensively
+    chunk_size = max(400, int(chunk_size or 1000))
+    chunk_overlap = max(0, min(int(chunk_overlap or 0), chunk_size // 2))
     for page_text, page_number in pages:
         cleaned = clean_and_normalize(page_text)
         if not cleaned:
@@ -115,21 +123,37 @@ def chunk_pages(
         for unit in _units(cleaned):
             addition = ("\n" if buffer else "") + unit
             if buffer and len(buffer) + len(addition) > chunk_size:
-                index += 1
-                chunks.append({
-                    "text": buffer.strip(),
-                    "chunk_identifier": f"{source_id}:chunk:{index}",
-                    "page_number": page_number,
-                })
+                text = buffer.strip()
+                norm = re.sub(r"\s+", " ", text).lower()
+                if text and norm not in seen:
+                    index += 1
+                    seen.add(norm)
+                    chunks.append({
+                        "text": text,
+                        "chunk_identifier": f"{source_id}:chunk:{index}",
+                        "page_number": page_number,
+                        "chunk_index": index,
+                        "source_id": source_id,
+                        "source_name": source_name,
+                        "source_type": source_type,
+                    })
                 tail = buffer[-chunk_overlap:] if chunk_overlap > 0 else ""
                 buffer = (tail + "\n" + unit).strip()
             else:
                 buffer += addition
         if buffer.strip():
-            index += 1
-            chunks.append({
-                "text": buffer.strip(),
-                "chunk_identifier": f"{source_id}:chunk:{index}",
-                "page_number": page_number,
-            })
+            text = buffer.strip()
+            norm = re.sub(r"\s+", " ", text).lower()
+            if norm not in seen:
+                index += 1
+                seen.add(norm)
+                chunks.append({
+                    "text": text,
+                    "chunk_identifier": f"{source_id}:chunk:{index}",
+                    "page_number": page_number,
+                    "chunk_index": index,
+                    "source_id": source_id,
+                    "source_name": source_name,
+                    "source_type": source_type,
+                })
     return chunks

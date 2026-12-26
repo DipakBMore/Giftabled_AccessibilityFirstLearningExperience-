@@ -26,6 +26,7 @@ class MessageSourceOut(BaseModel):
     relevance_score: float | None
     created_at: datetime
     source_title: str | None = None
+    excerpt: str | None = None
 
 
 class MessageOut(BaseModel):

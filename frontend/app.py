@@ -13,6 +13,8 @@ st.set_page_config(page_title="LearnAble", layout="wide")
 logged_in = "token" in st.session_state
 apply_settings()
 page_helpers(logged_in)
+if logged_in and not st.session_state.get("user_id"):
+    st.session_state.user_id = call("GET", "/api/v1/auth/me")["user_id"]
 if logged_in and pref("voice_commands") and pref("hands_free"):
     hands_free_box(pref("voice_confirm"))
 

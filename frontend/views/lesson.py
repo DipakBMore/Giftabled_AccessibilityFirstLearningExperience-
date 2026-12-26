@@ -108,8 +108,25 @@ def render():
                 with st.expander("Transcript"):
                     show(text)
             if msg["sources"]:
-                titles = sorted({s["source_title"] or s["source_id"] for s in msg["sources"]})
-                st.caption("Sources: " + ", ".join(titles))
+                titles = sorted({s.get("source_title") or s.get("source_id") for s in msg["sources"]})
+                with st.expander("Sources used"):
+                    st.caption("Answer grounded in: " + ", ".join(titles))
+                    for s in msg["sources"]:
+                        label = s.get("source_title") or "Source"
+                        page_no = s.get("page_number")
+                        chunk = s.get("chunk_identifier")
+                        score = s.get("relevance_score")
+                        meta_bits = []
+                        if page_no:
+                            meta_bits.append(f"page {page_no}")
+                        if chunk:
+                            meta_bits.append(f"chunk {chunk}")
+                        if score is not None:
+                            meta_bits.append(f"score {float(score):.2f}")
+                        st.markdown(f"**{label}**" + (f" ({', '.join(meta_bits)})" if meta_bits else ""))
+                        excerpt = (s.get("excerpt") or "").strip()
+                        if excerpt:
+                            st.write(excerpt)
             if pref("lang") != "English":
                 st.caption("Translation is not built yet, so the lesson is shown in its original language.")
 

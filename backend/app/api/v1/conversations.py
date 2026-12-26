@@ -39,6 +39,8 @@ def _serialize(db: Session, conversation: AIConversation) -> dict:
             .join(NotebookSource, NotebookSource.source_id == AIMessageSource.source_id)
             .where(AIMessageSource.message_id == msg.message_id)
         ).all()
+        details = ((msg.message_metadata or {}).get("source_details") or [])
+        detail_map = {(str(d.get("source_id")), d.get("chunk_identifier")): d for d in details if isinstance(d, dict)}
         out_messages.append({
             "message_id": msg.message_id,
             "conversation_id": msg.conversation_id,
@@ -57,6 +59,7 @@ def _serialize(db: Session, conversation: AIConversation) -> dict:
                     "relevance_score": float(ref.relevance_score) if ref.relevance_score is not None else None,
                     "created_at": ref.created_at,
                     "source_title": title,
+                    "excerpt": (detail_map.get((str(ref.source_id), ref.chunk_identifier)) or {}).get("excerpt"),
                 }
                 for ref, title in refs
             ],
@@ -105,6 +108,39 @@ def get_conversation(conversation_id: UUID, user: User = Depends(get_current_use
     return _serialize(db, _get_conversation(db, conversation_id, user))
 
 
+def _serialize_message(db: Session, msg: AIMessage) -> dict:
+    refs = db.execute(
+        select(AIMessageSource, NotebookSource.source_title)
+        .join(NotebookSource, NotebookSource.source_id == AIMessageSource.source_id)
+        .where(AIMessageSource.message_id == msg.message_id)
+    ).all()
+    details = ((msg.message_metadata or {}).get("source_details") or [])
+    detail_map = {(str(d.get("source_id")), d.get("chunk_identifier")): d for d in details if isinstance(d, dict)}
+    return {
+        "message_id": msg.message_id,
+        "conversation_id": msg.conversation_id,
+        "role": msg.role,
+        "message_type": msg.message_type,
+        "message_content": msg.message_content,
+        "message_metadata": msg.message_metadata,
+        "created_at": msg.created_at,
+        "sources": [
+            {
+                "source_reference_id": ref.source_reference_id,
+                "message_id": ref.message_id,
+                "source_id": ref.source_id,
+                "chunk_identifier": ref.chunk_identifier,
+                "page_number": ref.page_number,
+                "relevance_score": float(ref.relevance_score) if ref.relevance_score is not None else None,
+                "created_at": ref.created_at,
+                "source_title": title,
+                "excerpt": (detail_map.get((str(ref.source_id), ref.chunk_identifier)) or {}).get("excerpt"),
+            }
+            for ref, title in refs
+        ],
+    }
+
+
 @router.post("/{conversation_id}/messages", response_model=MessageOut, status_code=201)
 def send_message(
     conversation_id: UUID,
@@ -113,7 +149,9 @@ def send_message(
     db: Session = Depends(get_db),
 ):
     conversation = _get_conversation(db, conversation_id, user)
-    return get_rag_service().teach(db, conversation, user.user_id, data.content, data.intent)
+    msg = get_rag_service().teach(db, conversation, user.user_id, data.content, data.intent)
+    db.refresh(msg)
+    return _serialize_message(db, msg)
 
 
 @router.get("/{conversation_id}/messages/{message_id}/sources", response_model=list[MessageSourceOut])
@@ -136,6 +174,10 @@ def get_message_sources(
             from fastapi import HTTPException
 
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    # attach excerpts from message metadata when present
+    msg = db.get(AIMessage, message_id)
+    details = ((msg.message_metadata or {}).get("source_details") or []) if msg else []
+    detail_map = {(str(d.get("source_id")), d.get("chunk_identifier")): d for d in details if isinstance(d, dict)}
     return [
         MessageSourceOut(
             source_reference_id=ref.source_reference_id,
@@ -146,6 +188,7 @@ def get_message_sources(
             relevance_score=float(ref.relevance_score) if ref.relevance_score is not None else None,
             created_at=ref.created_at,
             source_title=title,
+            excerpt=(detail_map.get((str(ref.source_id), ref.chunk_identifier)) or {}).get("excerpt"),
         )
         for ref, title in rows
     ]

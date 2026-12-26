@@ -29,6 +29,7 @@ class ChromaStore:
 
     def add_chunks(self, notebook_id: UUID | str, source_id: UUID | str, source_version: int, chunks: list[dict]) -> None:
         col = self.collection(notebook_id)
+        # Idempotent for updates/reprocess: remove previous vectors for this source.
         self.delete_source(notebook_id, source_id)
         if not chunks:
             return
@@ -41,6 +42,9 @@ class ChromaStore:
                 "source_version": source_version,
                 "page_number": item.get("page_number") or 0,
                 "chunk_identifier": item["chunk_identifier"],
+                "chunk_index": item.get("chunk_index") or 0,
+                "source_name": (item.get("source_name") or "")[:500],
+                "source_type": (item.get("source_type") or "")[:50],
             } for item in chunks],
         )
 
@@ -64,6 +68,7 @@ class ChromaStore:
         allowed_source_ids: list[UUID | str],
         n_results: int = 6,
         where: dict | None = None,
+        score_threshold: float | None = None,
     ) -> list[dict]:
         if not allowed_source_ids:
             return []
@@ -85,12 +90,18 @@ class ChromaStore:
         for idx, doc in enumerate(result["documents"][0]):
             meta = result["metadatas"][0][idx] or {}
             distance = result["distances"][0][idx] if result["distances"] else 0.0
+            score = round(1.0 / (1.0 + max(0.0, float(distance))), 6)
+            if score_threshold is not None and score < score_threshold:
+                continue
             hits.append({
                 "text": doc,
                 "source_id": meta.get("source_id"),
                 "chunk_identifier": meta.get("chunk_identifier"),
                 "page_number": meta.get("page_number") or None,
-                "relevance_score": round(1.0 / (1.0 + max(0.0, float(distance))), 6),
+                "chunk_index": meta.get("chunk_index") or 0,
+                "source_name": meta.get("source_name") or "",
+                "source_type": meta.get("source_type") or "",
+                "relevance_score": score,
             })
         return hits
 
@@ -102,12 +113,17 @@ class ChromaStore:
             where={"source_id": {"$in": [str(s) for s in allowed_source_ids]}},
             include=["documents", "metadatas"],
         )
-        return [
+        items = [
             {
                 "text": doc,
                 "source_id": meta.get("source_id"),
                 "chunk_identifier": meta.get("chunk_identifier"),
                 "page_number": meta.get("page_number") or None,
+                "chunk_index": meta.get("chunk_index") or 0,
+                "source_name": meta.get("source_name") or "",
+                "source_type": meta.get("source_type") or "",
             }
             for doc, meta in zip(result["documents"], result["metadatas"])
         ]
+        items.sort(key=lambda x: (str(x.get("source_id")), int(x.get("page_number") or 0), int(x.get("chunk_index") or 0)))
+        return items
