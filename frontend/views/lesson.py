@@ -108,12 +108,19 @@ def render():
             if pref("captions"):
                 with st.expander("Transcript"):
                     show(text)
+            if meta.get("provider_fallback"):
+                st.caption("The model was unavailable. This answer uses excerpts from your sources.")
             if msg["sources"]:
                 titles = sorted({s.get("source_title") or s.get("source_id") for s in msg["sources"]})
                 with st.expander("Sources used"):
                     st.caption("Answer grounded in: " + ", ".join(titles))
                     for s in msg["sources"]:
                         label = s.get("source_title") or "Source"
+                        for citation, target in (meta.get("citation_map") or {}).items():
+                            if (str(target.get("source_id")) == str(s.get("source_id"))
+                                    and target.get("chunk_identifier") == s.get("chunk_identifier")):
+                                label = f"[{citation}] {label}"
+                                break
                         page_no = s.get("page_number")
                         chunk = s.get("chunk_identifier")
                         score = s.get("relevance_score")

@@ -4,8 +4,6 @@ import requests
 import streamlit as st
 
 URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
-# One connection is reused for every request, which is quicker than opening a new one each time.
-_session = requests.Session()
 SESSION_KEYS = ("token", "prefs", "features")
 
 
@@ -31,7 +29,7 @@ def _error_text(response):
 
 
 def request(method, path, *, params=None, json_body=None, data=None, files=None, timeout=120):
-    """Reusable HTTP client for all Streamlit pages."""
+    """Send a request without sharing a connection pool across Streamlit sessions."""
     token = st.session_state.get("token")
     headers = {"Authorization": f"Bearer {token}"} if token else {}
     kwargs = {"params": params, "timeout": timeout, "headers": headers}
@@ -41,7 +39,16 @@ def request(method, path, *, params=None, json_body=None, data=None, files=None,
     elif json_body is not None:
         kwargs["json"] = json_body
     try:
-        r = _session.request(method, URL + path, **kwargs)
+        r = requests.request(method, URL + path, **kwargs)
+    except requests.Timeout:
+        st.error("The server took too long to reply. Wait a moment and refresh to check the status before retrying.")
+        st.stop()
+    except requests.ConnectionError:
+        if method.upper() not in ("GET", "HEAD", "OPTIONS"):
+            st.error("The connection was interrupted. Refresh the page to check the source status before trying again.")
+        else:
+            st.error("Cannot reach the back end. Check that it is running, then refresh the page.")
+        st.stop()
     except requests.RequestException:
         st.error("Cannot reach the server. Start the back end, then try again.")
         st.stop()
@@ -60,12 +67,12 @@ def request(method, path, *, params=None, json_body=None, data=None, files=None,
         st.stop()
 
 
-def call(method, path, **payload):
-    return request(method, path, json_body=payload or None)
+def call(method, path, *, timeout=120, **payload):
+    return request(method, path, json_body=payload or None, timeout=timeout)
 
 
-def upload(path, *, files, data=None):
-    return request("POST", path, files=files, data=data)
+def upload(path, *, files, data=None, timeout=600):
+    return request("POST", path, files=files, data=data, timeout=timeout)
 
 
 def load_features():

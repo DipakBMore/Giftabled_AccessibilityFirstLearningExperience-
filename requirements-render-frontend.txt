@@ -1,0 +1,7 @@
+streamlit>=1.40
+requests
+gTTS
+numpy
+reportlab>=4.0
+faster-whisper
+av==13.1.0
