@@ -1,6 +1,9 @@
+import hashlib
+
 import streamlit as st
 from frontend.api import call
 from frontend.ui import LANGS, SPEECH_LANG, page, pref, show, speak, speech_highlight
+from services.speech import transcribe
 from services.text_format import fit_font_px, lesson_pages, paragraphs
 
 
@@ -129,6 +132,29 @@ def render():
             call("POST", f"/api/v1/conversations/{conversation_id}/messages",
                  content="Give me practice questions", intent="question")
         st.rerun()
+
+    # Speech to text: when the switch is on, a recording is turned into a question and sent.
+    speech_on = st.toggle("Speech to text", value=False, key="lesson_speech_on",
+                          help="Turn on to ask a question by voice.")
+    if speech_on:
+        clip = st.audio_input("Record your question", key="lesson_clip")
+        if clip is not None:
+            data = clip.getvalue()
+            digest = hashlib.sha1(data).hexdigest()
+            if digest != ss.get("lesson_clip_digest"):
+                ss.lesson_clip_digest = digest
+                with st.spinner("Converting your recording to text"):
+                    try:
+                        heard = transcribe(data, ".wav").strip()
+                    except Exception as exc:
+                        heard = ""
+                        st.error(f"Could not understand that. Details: {exc}")
+                if heard:
+                    with st.spinner("Thinking"):
+                        call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                             content=heard, intent="auto")
+                    st.rerun()
+                st.warning("No speech was heard. Record again.")
 
     question = st.chat_input("Ask about your sources or request a chapter")
     if question:
