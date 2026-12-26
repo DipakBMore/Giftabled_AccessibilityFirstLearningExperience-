@@ -86,3 +86,51 @@ def test_provider_failure_uses_grounded_local_answer(monkeypatch):
     assert "Evaporation" in answer
     assert metadata["provider_fallback"]
     assert refs[0]["chunk_identifier"] == "c1"
+
+def test_broad_chapter_request_prefers_chapter_sections_over_later_mentions():
+    from backend.app.services.llm_service import LLMService
+
+    rows = [
+        chunk("Chapter 2 Application Layer 83 2.1 Principles of Network Applications 84", 1),
+        chunk("Chapter 2 Application Layer\nNetwork applications run on end systems. "
+              "They exchange messages to provide services.", 10),
+        chunk("2.1 Principles of Network Applications\nApplications communicate through processes. "
+              "A process can act as a client or a server.", 11),
+        chunk("2.2 Web Applications\nA browser requests resources from a web server. "
+              "The server returns the requested resource.", 12),
+        chunk("Chapter 3 Transport Layer\nThe transport layer serves processes.", 13),
+        chunk("The application layer is mentioned here in a different chapter.", 14, 0.99),
+    ]
+    query = "explain in detail about application layer"
+    selected = select_evidence(query, [rows[-1]], rows, 8, semantic=True, detailed=True)
+    assert [c["chunk_index"] for c in selected] == [10, 11, 12]
+    answer, kind, meta, refs = LLMService("local").teach("Networks", selected, query, "chat", [])
+    assert kind == "text"
+    assert "Principles of Network Applications" in answer
+    assert "Web Applications" in answer
+    assert "different chapter" not in answer
+    assert len(refs) == 3
+    assert meta["citation_map"]["S1"]["chunk_identifier"] == "c10"
+
+
+def test_specific_question_does_not_expand_to_whole_chapter():
+    rows = [chunk("Chapter 2 Application Layer\nNetwork applications run on end systems.", 1),
+            chunk("A socket is an interface used by a process to send and receive messages.", 2)]
+    selected = select_evidence("What is a socket in the application layer?", [], rows, 5, detailed=True)
+    assert not any(c.get("topic_section") for c in selected)
+    assert any(c["chunk_index"] == 2 for c in selected)
+
+def test_quiz_response_to_explanation_falls_back_to_scoped_sources(monkeypatch):
+    from backend.app.services.llm_service import LLMService
+
+    service = LLMService("huggingface")
+    monkeypatch.setattr(service, "_use_hf", lambda: True)
+    monkeypatch.setattr(service, "_use_openai", lambda: False)
+    monkeypatch.setattr(service, "_hf_generate", lambda _: "1. What is a router?\n2. Explain routing.")
+    rows = [dict(chunk("Chapter 2 Application Layer\nNetwork applications run on end systems.", 1),
+                 topic_section="Application Layer")]
+    answer, kind, metadata, _ = service.teach("Networks", rows, "Explain application layer in detail", "chat", [])
+    assert kind == "text"
+    assert metadata["response_rejected"]
+    assert "Overview" in answer
+    assert "What is a router" not in answer

@@ -108,6 +108,8 @@ def render():
             if pref("captions"):
                 with st.expander("Transcript"):
                     show(text)
+            if meta.get("response_rejected"):
+                st.caption("The model response did not match the request. This answer uses excerpts from your sources.")
             if meta.get("provider_fallback"):
                 st.caption("The model was unavailable. This answer uses excerpts from your sources.")
             if msg["sources"]:

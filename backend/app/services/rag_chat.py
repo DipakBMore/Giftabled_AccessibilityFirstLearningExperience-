@@ -76,12 +76,76 @@ def request_intent(question: str, intent: str) -> str:
     return "chat"
 
 
+_CHAPTER = re.compile(r"(?im)^\s*chapter\s+(\d+)\s*[:.\-]?\s+([^\n]{3,100})")
+_SECTION = re.compile(r"(?im)^\s*(\d+\.\d+)\s+([A-Z][^\n]{3,90})")
+
+
+def _chapter_evidence(query: str, chunks: list[dict], limit: int, detailed: bool) -> list[dict]:
+    """Find an exact chapter-title request and sample its sections in reading order."""
+    q = set(terms(query))
+    if not q:
+        return []
+    sources = {}
+    for c in chunks:
+        sources.setdefault(str(c.get("source_id")), []).append(c)
+    candidates = []
+    for rows in sources.values():
+        rows.sort(key=lambda c: int(c.get("chunk_index") or 0))
+        headings = []
+        for i, c in enumerate(rows):
+            for match in _CHAPTER.finditer(c.get("text") or ""):
+                title = match.group(2).strip()
+                # Contents pages often put several numbered headings on one line.
+                if re.search(r"\b\d+\.\d+\b", title) or len(title.split()) > 10:
+                    continue
+                headings.append((i, title))
+        for n, (start, title) in enumerate(headings):
+            if set(terms(title)) != q:
+                continue
+            end = headings[n + 1][0] if n + 1 < len(headings) else min(len(rows), start + 120)
+            if end <= start:
+                continue
+            scope = rows[start:end]
+            if len(scope) < 2:
+                continue
+            candidates.append((len(scope), title, scope))
+    if not candidates:
+        return []
+    _, title, scope = max(candidates, key=lambda item: item[0])
+    picks = [scope[0]]
+    if detailed:
+        # Prefer substantive section openings, and keep the introduction.
+        if len(scope) > 1:
+            picks.append(scope[1])
+        seen_sections = set()
+        for c in scope[1:]:
+            match = _SECTION.search(c.get("text") or "")
+            if not match or match.group(1) in seen_sections:
+                continue
+            seen_sections.add(match.group(1))
+            if c not in picks:
+                picks.append(c)
+            if len(picks) >= limit:
+                break
+    result = []
+    for c in picks[:limit]:
+        item = dict(c)
+        item["topic_section"] = title
+        item["lexical_score"] = 1.0
+        item["combined_score"] = 1.0
+        result.append(item)
+    return result
+
+
 def select_evidence(query: str, hits: list[dict], all_chunks: list[dict], limit: int,
                     *, semantic: bool = False, detailed: bool = False) -> list[dict]:
     """Rank by distinctive query terms and vector evidence, with bounded neighbors."""
     q = set(terms(query))
     if not q:
         return []
+    chapter = _chapter_evidence(query, all_chunks, limit, detailed)
+    if chapter:
+        return chapter
     vector = {(str(c.get("source_id")), c.get("chunk_identifier")): c for c in hits}
     pool = {}
     for c in all_chunks + hits:
@@ -107,7 +171,12 @@ def select_evidence(query: str, hits: list[dict], all_chunks: list[dict], limit:
         semantic_ok = semantic and key in vector and vec >= 0.72
         if not lexical_ok and not semantic_ok:
             continue
-        score = 0.78 * coverage + 0.22 * vec
+        phrase = " ".join(terms(query))
+        # Preserve word order for exact phrases using raw text as well.
+        phrase_hit = bool(phrase and re.search(r"\b" + r"\W+".join(map(re.escape, phrase.split())) + r"\b", c.get("text") or "", re.I))
+        heading_hit = any(phrase == " ".join(terms(m.group(1)))
+                          for m in re.finditer(r"(?m)^([^\n]{3,100})$", c.get("text") or ""))
+        score = 0.68 * coverage + 0.22 * vec + 0.07 * phrase_hit + 0.03 * heading_hit
         c["lexical_score"] = round(coverage, 4)
         c["combined_score"] = round(score, 4)
         ranked.append((score, key, c))
