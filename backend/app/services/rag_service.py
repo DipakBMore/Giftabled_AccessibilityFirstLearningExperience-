@@ -14,6 +14,7 @@ from backend.app.services.chroma_store import ChromaStore
 from backend.app.services.document_processor import chunk_pages, extract_from_file, extract_from_url
 from backend.app.services.embedding_service import EmbeddingService
 from backend.app.services.llm_service import LLMService
+from backend.app.services.rag_chat import answer_style, request_intent, retrieval_question, select_evidence
 
 
 INSUFFICIENT_CONTEXT_MSG = (
@@ -226,7 +227,7 @@ class RAGService:
     def remove_notebook(self, notebook_id: UUID) -> None:
         self.store.delete_notebook(notebook_id)
 
-    def _retrieve(self, notebook_id: UUID, question: str, allowed: list[UUID], intent: str) -> tuple[list[dict], dict]:
+    def _retrieve(self, notebook_id: UUID, question: str, allowed: list[UUID], intent: str, style: str = "normal") -> tuple[list[dict], dict]:
         # Course isolation is enforced by notebook_id collection + allowed source_id filter.
         top_k = max(1, min(int(settings.rag_top_k or 5), 12))
         threshold = float(settings.rag_score_threshold) if settings.rag_score_threshold is not None else None
@@ -240,6 +241,18 @@ class RAGService:
         # Fallback: if threshold was too strict, retry without threshold but keep top_k.
         if not hits and threshold:
             hits = self.store.query(notebook_id, question, allowed, n_results=max(top_k, 8), score_threshold=None)
+
+        if intent == "chat":
+            ordered = self.store.all_chunks(notebook_id, allowed)
+            merged = select_evidence(
+                question, hits, ordered, min(12, max(top_k, 8)) if style == "detailed" else top_k,
+                semantic=settings.embedding_provider.lower() in ("sentence-transformers", "huggingface", "hf", "st", "openai"),
+                detailed=style == "detailed",
+            )
+            return merged, {
+                "top_k": top_k, "score_threshold": threshold, "retrieved_count": len(hits),
+                "used_count": len(merged), "course_filtered": True, "answer_style": style,
+            }
 
         wants_topics = bool(re.search(r"(\b(list|name|give|show)\b.*\b(topics?|chapters?|concepts?|syllabus|outline|contents?)\b|\btable of contents\b|\bwhat (should|to) i learn\b|\bwhat .* learn\b)", question, re.I))
         is_specific_qa = intent not in ("chapter", "next", "summary", "question")
@@ -328,15 +341,17 @@ class RAGService:
             for m in history_rows if m.message_id != user_message.message_id
         ]
 
-        retrieval_query = _rewrite_followup(question, history)
-        chunks, retrieval_info = self._retrieve(notebook.notebook_id, retrieval_query, allowed, intent)
+        effective_intent = request_intent(question, intent)
+        style = answer_style(question)
+        retrieval_query = retrieval_question(question, history) if effective_intent == "chat" else question
+        chunks, retrieval_info = self._retrieve(notebook.notebook_id, retrieval_query, allowed, effective_intent, style)
         retrieval_info["retrieval_query"] = retrieval_query
 
         # Relevance guard: for normal Q&A, refuse when retrieval has no lexical/topic match.
         wants_topics = bool(re.search(r"\b(list\s+topics|list\s+chapters|syllabus|outline|what should i learn|what to learn|table of contents|contents of this course)\b", (question or "").lower()))
-        is_general_request = intent in ("chapter", "next", "summary", "question") or wants_topics or bool(re.search(r"\b(summar|chapter|next|practice|question|quiz)\b", (question or "").lower()))
+        is_general_request = effective_intent in ("chapter", "next", "summary", "question", "topics") or wants_topics
         has_lexical_match = any(float(c.get("lexical_score") or 0) > 0 for c in chunks)
-        weak_only = bool(chunks) and not has_lexical_match and max((float(c.get("relevance_score") or 0) for c in chunks), default=0) < 0.62
+        weak_only = effective_intent != "chat" and bool(chunks) and not has_lexical_match and max((float(c.get("relevance_score") or 0) for c in chunks), default=0) < 0.62
         if (not chunks and not is_general_request) or (weak_only and not is_general_request):
             content = INSUFFICIENT_CONTEXT_MSG
             message_type = "text"
@@ -347,13 +362,14 @@ class RAGService:
                 notebook_title=notebook.notebook_title,
                 chunks=chunks,
                 question=question,
-                intent=intent,
+                intent=effective_intent,
                 history=history,
+                retrieval_query=retrieval_query,
             )
             metadata = metadata or {}
             metadata["notebook_id"] = str(notebook.notebook_id)
             metadata["retrieval"] = retrieval_info
-            metadata["grounded"] = bool(chunks)
+            metadata.setdefault("grounded", bool(chunks))
             # Attach excerpts for UI transparency (small, safe).
             ref_details = []
             by_id = {(str(c.get("source_id")), c.get("chunk_identifier")): c for c in chunks}

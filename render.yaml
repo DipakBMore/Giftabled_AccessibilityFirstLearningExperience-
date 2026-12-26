@@ -1,0 +1,55 @@
+services:
+  - type: web
+    name: learnable-api
+    runtime: python
+    plan: standard
+    buildCommand: >-
+      pip install --index-url https://download.pytorch.org/whl/cpu torch &&
+      pip install -r requirements.txt
+    startCommand: uvicorn backend.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    disk:
+      name: learnable-data
+      mountPath: /var/data
+      sizeGB: 5
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: LLM_PROVIDER
+        value: huggingface
+      - key: HF_API_TOKEN
+        sync: false
+      - key: HF_MODEL_ID
+        value: Qwen/Qwen2.5-20B-Instruct
+      - key: EMBEDDING_PROVIDER
+        value: sentence-transformers
+      - key: EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: CHROMA_PERSIST_DIR
+        value: /var/data/chroma
+      - key: FILE_STORAGE_DIR
+        value: /var/data/uploads
+      - key: HF_HOME
+        value: /var/data/huggingface
+
+  - type: web
+    name: learnable-frontend
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render-frontend.txt
+    startCommand: >-
+      API_URL="http://$BACKEND_HOSTPORT" streamlit run frontend/app.py
+      --server.address 0.0.0.0 --server.port $PORT --server.headless true
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.11
+      - key: BACKEND_HOSTPORT
+        fromService:
+          type: web
+          name: learnable-api
+          property: hostport

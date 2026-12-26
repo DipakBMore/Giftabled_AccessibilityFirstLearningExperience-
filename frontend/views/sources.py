@@ -78,8 +78,8 @@ def render():
                     st.text_area("Text", source["source_text"], height=180, key=f"txt_{source['source_id']}")
             c1, c2 = st.columns(2)
             if c1.button("Reprocess", key=f"reproc_{source['source_id']}"):
-                with st.spinner("Reprocessing"):
-                    call("POST", f"/api/v1/sources/{source['source_id']}/reprocess")
+                with st.spinner("Reprocessing (this can take a few minutes for large PDFs)"):
+                    call("POST", f"/api/v1/sources/{source['source_id']}/reprocess", timeout=900)
                 st.rerun()
             asking = f"ask_del_src_{source['source_id']}"
             if st.session_state.get(asking):
