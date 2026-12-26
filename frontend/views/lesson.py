@@ -133,9 +133,9 @@ def render():
                  content="Give me practice questions", intent="question")
         st.rerun()
 
-    # Speech to text: when the switch is on, a recording is turned into a question and sent.
+    # Speech to text: a recording is typed into the question box, so it can be checked before it is sent.
     speech_on = st.toggle("Speech to text", value=False, key="lesson_speech_on",
-                          help="Turn on to ask a question by voice.")
+                          help="Turn on to speak your question. The words appear in the question box.")
     if speech_on:
         clip = st.audio_input("Record your question", key="lesson_clip")
         if clip is not None:
@@ -150,15 +150,21 @@ def render():
                         heard = ""
                         st.error(f"Could not understand that. Details: {exc}")
                 if heard:
-                    with st.spinner("Thinking"):
-                        call("POST", f"/api/v1/conversations/{conversation_id}/messages",
-                             content=heard, intent="auto")
-                    st.rerun()
-                st.warning("No speech was heard. Record again.")
-
-    question = st.chat_input("Ask about your sources or request a chapter")
-    if question:
-        with st.spinner("Thinking"):
-            call("POST", f"/api/v1/conversations/{conversation_id}/messages",
-                 content=question, intent="auto")
-        st.rerun()
+                    ss.lesson_question = heard
+                else:
+                    st.warning("No speech was heard. Record again.")
+        with st.form("lesson_voice_form", clear_on_submit=True):
+            typed = st.text_input("Your question (speak or type)", key="lesson_question")
+            send_voice = st.form_submit_button("Send", type="primary")
+        if send_voice and typed.strip():
+            with st.spinner("Thinking"):
+                call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                     content=typed.strip(), intent="auto")
+            st.rerun()
+    else:
+        question = st.chat_input("Ask about your sources or request a chapter")
+        if question:
+            with st.spinner("Thinking"):
+                call("POST", f"/api/v1/conversations/{conversation_id}/messages",
+                     content=question, intent="auto")
+            st.rerun()
