@@ -4,6 +4,8 @@ import requests
 import streamlit as st
 
 URL = os.getenv("API_URL", "http://localhost:8000").rstrip("/")
+# One connection is reused for every request, which is quicker than opening a new one each time.
+_session = requests.Session()
 SESSION_KEYS = ("token", "prefs", "features")
 
 
@@ -39,7 +41,7 @@ def request(method, path, *, params=None, json_body=None, data=None, files=None,
     elif json_body is not None:
         kwargs["json"] = json_body
     try:
-        r = requests.request(method, URL + path, **kwargs)
+        r = _session.request(method, URL + path, **kwargs)
     except requests.RequestException:
         st.error("Cannot reach the server. Start the back end, then try again.")
         st.stop()

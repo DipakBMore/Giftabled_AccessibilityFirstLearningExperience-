@@ -1,7 +1,6 @@
 import html
 import json
 import re
-import uuid
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -170,11 +169,11 @@ def page_helpers(logged_in):
                 unsafe_allow_html=True)
     # Hover reading and key-nav run as page scripts; the helper frame only handles skip link and shortcuts.
     helper_flags = {**settings, "hover": False, "describe": False}
-    # The unique comment makes the markup differ on every run, so the browser runs the script again.
+    # The markup depends only on the settings, so the helper frame is rebuilt only when a setting changes.
+    # Rebuilding it on every run made each click slower. The scripts are guarded, so they are safe to run again.
     markup = (VOICE_LOADER.replace("__CODE__", json.dumps(VOICE_HOVER_JS))
               + VOICE_KEYS_LOADER.replace("__CODE__", json.dumps(KEYBOARD_NAV_JS))
-              + HELPER_JS.replace("__FLAGS__", json.dumps(helper_flags))
-              + f"<!-- {uuid.uuid4()} -->")
+              + HELPER_JS.replace("__FLAGS__", json.dumps(helper_flags)))
     _iframe(markup, height=1)
 
 
