@@ -1,5 +1,6 @@
 import streamlit as st
 from frontend.api import call
+from frontend.dictate import dictate_box
 from frontend.ui import LANGS, SPEECH_LANG, page, pref, show, speak, speech_highlight
 from services.text_format import fit_font_px, lesson_pages, paragraphs
 
@@ -132,6 +133,7 @@ def render():
 
     # Question box: type your question here, then press Send or Enter.
     with st.container(border=True):
+        dictate_box("Ask about your sources or request a chapter")
         with st.form("lesson_question_form", clear_on_submit=True):
             typed = st.text_input("Ask about your sources or request a chapter")
             send = st.form_submit_button("Send", type="primary")
