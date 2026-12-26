@@ -1,9 +1,6 @@
-import hashlib
-
 import streamlit as st
 from frontend.api import call
 from frontend.ui import LANGS, SPEECH_LANG, page, pref, show, speak, speech_highlight
-from services.speech import transcribe
 from services.text_format import fit_font_px, lesson_pages, paragraphs
 
 
@@ -133,38 +130,13 @@ def render():
                  content="Give me practice questions", intent="question")
         st.rerun()
 
-    # Speech to text: a recording is typed into the question box, so it can be checked before it is sent.
-    speech_on = st.toggle("Speech to text", value=False, key="lesson_speech_on",
-                          help="Turn on to speak your question. The words appear in the question box.")
-    if speech_on:
-        clip = st.audio_input("Record your question", key="lesson_clip")
-        if clip is not None:
-            data = clip.getvalue()
-            digest = hashlib.sha1(data).hexdigest()
-            if digest != ss.get("lesson_clip_digest"):
-                ss.lesson_clip_digest = digest
-                with st.spinner("Converting your recording to text"):
-                    try:
-                        heard = transcribe(data, ".wav").strip()
-                    except Exception as exc:
-                        heard = ""
-                        st.error(f"Could not understand that. Details: {exc}")
-                if heard:
-                    ss.lesson_question = heard
-                else:
-                    st.warning("No speech was heard. Record again.")
-        with st.form("lesson_voice_form", clear_on_submit=True):
-            typed = st.text_input("Your question (speak or type)", key="lesson_question")
-            send_voice = st.form_submit_button("Send", type="primary")
-        if send_voice and typed.strip():
+    # Question box: type your question here, then press Send or Enter.
+    with st.container(border=True):
+        with st.form("lesson_question_form", clear_on_submit=True):
+            typed = st.text_input("Ask about your sources or request a chapter")
+            send = st.form_submit_button("Send", type="primary")
+        if send and typed.strip():
             with st.spinner("Thinking"):
                 call("POST", f"/api/v1/conversations/{conversation_id}/messages",
                      content=typed.strip(), intent="auto")
-            st.rerun()
-    else:
-        question = st.chat_input("Ask about your sources or request a chapter")
-        if question:
-            with st.spinner("Thinking"):
-                call("POST", f"/api/v1/conversations/{conversation_id}/messages",
-                     content=question, intent="auto")
             st.rerun()
